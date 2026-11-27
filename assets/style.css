@@ -67,9 +67,15 @@ a { color: inherit; }
 @media (max-width: 720px) {
   .nav-stars { display: none; }
   .nav-links { gap: 14px; }
-  .nav-links a:nth-child(3) { display: none; }
+  .nav-links .nav-opt { display: none; }
 }
+.nav-logo, .nav-links a { white-space: nowrap; flex: none; }
+.tour-hint { white-space: nowrap; }
 @media (max-width: 460px) { .nav-clock { display: none; } }
+@media (max-width: 400px) {
+  .nav-inner { gap: 10px; font-size: 13px; }
+  .nav-links { gap: 11px; }
+}
 
 main, .foot { max-width: var(--max); margin: 0 auto; padding: 0 var(--pad); }
 

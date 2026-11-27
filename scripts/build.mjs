@@ -176,7 +176,7 @@ const html = `<!doctype html>
   <div class="nav-clock">${esc(s.clockLabel)} <b id="clock">--:--:--</b><span class="nav-stars"> · 공개 저장소 <b>${projects.length}</b></span></div>
   <div class="nav-spacer"></div>
   <div class="nav-links">
-    <a href="#tour">Tour</a><a href="#work">Work</a><a href="#galaxy">Galaxy</a><a href="#stack">Stack</a>
+    <a href="#tour">Tour</a><a href="#work">Work</a><a href="#galaxy">Galaxy</a><a href="#stack" class="nav-opt">Stack</a>
     <a href="https://github.com/${OWNER}" target="_blank" rel="noopener">GitHub ↗</a>
   </div>
 </div></nav>
