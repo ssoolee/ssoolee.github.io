@@ -135,6 +135,20 @@ function row(p) {
 }
 
 const cats = conf.categories.filter((c) => projects.some((p) => p.cat === c.key));
+
+// 3D 마을·은하가 읽는 데이터
+const stackTokens = (p) => [...new Set((p.stack || "").split(/[·/]/).map((t) => t.trim().replace(/\s+\d+(\.\d+)*$/, "")).filter(Boolean))];
+const sceneData = {
+  owner: OWNER,
+  categories: cats,
+  projects: projects.map((p) => ({
+    num: p.num, repo: p.repo, title: p.title, ko: p.ko || "", cat: p.cat, catLabel: catLabel[p.cat] || "기타",
+    label: p.label, desc: p.desc || p.gh.description || "", url: p.retired ? "" : p.url, retired: !!p.retired,
+    featured: !!p.featured, stars: p.gh.stars, lang: p.gh.language,
+    bytes: Object.values(p.gh.languages || {}).reduce((a, b) => a + b, 0), stack: stackTokens(p), gh: p.gh.html_url,
+  })),
+};
+const sceneJson = JSON.stringify(sceneData).replace(/</g, "\u003c");
 const s = conf.site;
 const html = `<!doctype html>
 <html lang="ko">
@@ -153,6 +167,7 @@ const html = `<!doctype html>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="assets/style.css">
 <script>document.documentElement.classList.add("js")</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 </head>
 <body>
 <a class="skip" href="#work">목록으로 바로 가기</a>
@@ -161,27 +176,40 @@ const html = `<!doctype html>
   <div class="nav-clock">${esc(s.clockLabel)} <b id="clock">--:--:--</b><span class="nav-stars"> · 공개 저장소 <b>${projects.length}</b></span></div>
   <div class="nav-spacer"></div>
   <div class="nav-links">
-    <a href="#work">Work</a><a href="#stack">Stack</a><a href="#about">About</a>
+    <a href="#tour">Tour</a><a href="#work">Work</a><a href="#galaxy">Galaxy</a><a href="#stack">Stack</a>
     <a href="https://github.com/${OWNER}" target="_blank" rel="noopener">GitHub ↗</a>
   </div>
 </div></nav>
 
-<main id="top">
-<header class="hero">
-  <p class="kicker" data-reveal>${esc(s.kicker)}</p>
-  <h1>
-    ${s.heroLines.map((l) => `<span class="l" data-reveal>${esc(l)}</span>`).join("\n    ")}
-    <span class="l" data-reveal>프로젝트 <span class="n" data-count="${projects.length}">${projects.length}</span>개</span>
-  </h1>
-  <p class="hero-copy" data-reveal>${s.heroCopy}</p>
-  <div class="hero-meta" data-reveal>
-    <span><b>${live}</b> 운영 중</span><span><b>${langs.length}</b> 언어</span><span>마지막 업데이트 <b>${ymd(lastPush)}</b></span>
+<section class="tour" id="tour" aria-label="양평 마을 둘러보기" style="--stops:${projects.length}">
+  <div class="tour-stage">
+    <canvas id="tour-canvas" aria-hidden="true"></canvas>
+    <div class="tour-scrim"></div>
+    <div class="tour-ui">
+      <header class="hero" id="top">
+        <p class="kicker" data-reveal>${esc(s.kicker)}</p>
+        <h1>
+          ${s.heroLines.map((l) => `<span class="l" data-reveal>${esc(l)}</span>`).join("\n    ")}
+          <span class="l" data-reveal>프로젝트 <span class="n" data-count="${projects.length}">${projects.length}</span>개</span>
+        </h1>
+        <p class="hero-copy" data-reveal>${s.heroCopy}</p>
+        <div class="hero-meta" data-reveal>
+          <span><b>${live}</b> 운영 중</span><span><b>${langs.length}</b> 언어</span><span>마지막 업데이트 <b>${ymd(lastPush)}</b></span>
+        </div>
+        <div class="tour-actions" data-reveal>
+          <button class="tour-auto" type="button" aria-pressed="false">▶ 자동 투어</button>
+          <a class="tour-skip" href="#work">목록으로 바로 보기 ↓</a>
+        </div>
+      </header>
+
+      <aside class="tour-card" aria-live="polite"></aside>
+      <p class="tour-hint">스크롤하면 마을을 둘러봅니다</p>
+      <div class="tour-progress" aria-hidden="true"><span class="tp-label"></span><span class="tp-bar"><i></i></span></div>
+    </div>
   </div>
-  <svg class="river" viewBox="0 0 1200 80" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 40 Q 150 10 300 40 T 600 40 T 900 40 T 1200 40"/>
-    <path d="M0 56 Q 150 30 300 56 T 600 56 T 900 56 T 1200 56"/>
-  </svg>
-</header>
+</section>
+
+<main>
 
 <section class="work" id="work" aria-label="프로젝트 목록">
   <div class="work-head">
@@ -196,8 +224,24 @@ const html = `<!doctype html>
   </div>
 </section>
 
+<section class="galaxy" id="galaxy">
+  <div class="galaxy-head">
+    <h2 class="sec-title"><span>02</span>Galaxy</h2>
+    <p>분류마다 나선팔이 하나씩 있습니다. 행성 크기는 코드 양이고, 같은 기술을 쓰는 프로젝트끼리 선으로 이었습니다.</p>
+  </div>
+  <div class="galaxy-stage">
+    <canvas id="galaxy-canvas" aria-label="프로젝트 은하 지도"></canvas>
+    <div class="gx-labels" aria-hidden="true"></div>
+    <div class="gx-tip" role="tooltip"></div>
+    <div class="gx-legend" role="group" aria-label="분류 강조">
+      ${cats.map((c) => `<button data-cat="${c.key}"><i class="c-${c.key}"></i>${esc(c.label)}</button>`).join("")}
+    </div>
+    <p class="gx-help">끌어서 돌리고, 행성을 누르면 프로젝트로 갑니다</p>
+  </div>
+</section>
+
 <section class="stack" id="stack">
-  <h2 class="sec-title"><span>02</span>Stack</h2>
+  <h2 class="sec-title"><span>03</span>Stack</h2>
   <div class="stack-grid">
     <div class="stack-group">
       <h3>Languages <small>GitHub 코드 비율</small></h3>
@@ -214,7 +258,7 @@ const html = `<!doctype html>
 </section>
 
 <section class="about" id="about">
-  <h2 class="sec-title"><span>03</span>About</h2>
+  <h2 class="sec-title"><span>04</span>About</h2>
   <p class="about-text">${esc(s.about)}</p>
   <dl class="stats">
     <div><dt>프로젝트</dt><dd>${projects.length}</dd></div>
@@ -233,7 +277,10 @@ const html = `<!doctype html>
   <span>© ${new Date().getFullYear()} ${esc(OWNER)}</span>
   <span>저장소 정보는 GitHub에서 매일 자동으로 갱신됩니다 · 기준 ${ymd(snapshot.fetchedAt)}</span>
 </footer>
+<script type="application/json" id="scene-data">${sceneJson}</script>
 <script src="assets/app.js" defer></script>
+<script type="module" src="assets/tour.js"></script>
+<script type="module" src="assets/galaxy.js"></script>
 </body>
 </html>
 `;

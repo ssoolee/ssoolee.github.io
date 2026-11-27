@@ -60,12 +60,21 @@
     rows.forEach((r) => (r.hidden = f !== "all" && r.dataset.cat !== f));
   }));
 
+  // 마을 투어·은하에서 부르는 함수: 필터를 풀고 그 행을 열어 스크롤
+  const openProject = (repo, scroll = true) => {
+    const row = document.getElementById(repo);
+    if (!row?.classList.contains("work-row")) return false;
+    if (row.hidden) btns.find((b) => b.dataset.filter === "all")?.click();
+    setOpen(row, true);
+    if (scroll) row.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    history.replaceState(null, "", `#${repo}`);
+    return true;
+  };
+  window.openProject = openProject;
+  addEventListener("hashchange", () => openProject(decodeURIComponent(location.hash.slice(1))));
+
   // 주소에 #저장소이름 이 있으면 그 행을 열기
-  const hit = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
-  if (hit?.classList.contains("work-row")) {
-    setOpen(hit, true);
-    setTimeout(() => hit.scrollIntoView({ block: "start" }), 50);
-  } else if (rows[0]) {
-    setOpen(rows[0], true);
-  }
+  const first = location.hash && decodeURIComponent(location.hash.slice(1));
+  if (first && document.getElementById(first)?.classList.contains("work-row")) setTimeout(() => openProject(first), 50);
+  else if (rows[0]) setOpen(rows[0], true);
 })();
