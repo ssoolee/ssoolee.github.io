@@ -114,7 +114,7 @@ function dropletProfile() {
 }
 // 높이 y에서 몸의 반지름 (팔·연꽃을 몸 표면에 붙일 때 쓴다)
 // 윗부분 기울기: LEAN_Y 위로 올라갈수록 +x(보는 사람 기준 오른쪽)로 휘어 끝이 비스듬히 말린다
-const LEAN_Y = 1.75, LEAN = 0.42;
+const LEAN_Y = 1.9, LEAN = 0.15; // 아주 살짝만: 끝이 거의 가운데에 있다
 const leanAt = (y) => (y <= LEAN_Y ? 0 : LEAN * ((y - LEAN_Y) / (TIP_Y - LEAN_Y)) ** 2);
 const leanSlope = (y) => (y <= LEAN_Y ? 0 : (2 * LEAN * (y - LEAN_Y)) / (TIP_Y - LEAN_Y) ** 2);
 function leanGeometry(geo) {
@@ -250,10 +250,11 @@ function pyeonganiTexture(pts) {
 
 // 물결 머리: 물방울 끝과 같은 굵기로 시작해 가늘어지며 안쪽으로 말린다
 function curlGeometry() {
-  const cx = 0.38, cy = 0.42;
-  const pts = [new THREE.Vector3(0, -0.25, 0), new THREE.Vector3(-0.03, 0.06, 0)];
-  for (let i = 0; i <= 40; i++) {
-    const p = i / 40, th = Math.PI - p * 1.75 * Math.PI, R = 0.38 * (1 - 0.55 * p);
+  // 꼬리처럼 감기지 않고, 물방울 끝이 바람에 살짝 날린 정도로 짧게 휜다
+  const cx = 0.24, cy = 0.1;
+  const pts = [new THREE.Vector3(0, -0.25, 0), new THREE.Vector3(0, 0.0, 0)];
+  for (let i = 1; i <= 24; i++) {
+    const p = i / 24, th = Math.PI - p * 0.72 * Math.PI, R = 0.24 * (1 - 0.15 * p);
     pts.push(new THREE.Vector3(cx + R * Math.cos(th), cy + R * Math.sin(th), 0));
   }
   const curve = new THREE.CatmullRomCurve3(pts);
@@ -263,7 +264,7 @@ function curlGeometry() {
   for (let i = 0; i <= TS; i++) {
     const t = i / TS;
     curve.getPointAt(t, c);
-    const r = 0.2 * (1 - t) ** 0.8 + 0.07 * t;
+    const r = 0.2 * (1 - t) ** 1.1 + 0.03 * t; // 끝으로 갈수록 뾰족하게
     for (let j = 0; j <= RS; j++) {
       const k = i * (RS + 1) + j;
       v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r).add(c);
@@ -272,7 +273,7 @@ function curlGeometry() {
   }
   geo.computeVertexNormals();
   const end = curve.getPointAt(1);
-  return mergeGeos([geo, new THREE.SphereGeometry(0.07, 12, 10).translate(end.x, end.y, end.z)]);
+  return mergeGeos([geo, new THREE.SphereGeometry(0.03, 10, 8).translate(end.x, end.y, end.z)]);
 }
 function mergeGeos(list) {
   const pos = [], nor = [], idx = [];
