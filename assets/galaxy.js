@@ -214,7 +214,7 @@ function init() {
 
   canvas.addEventListener("pointerdown", (e) => {
     dragging = true; moved = 0; lx = e.clientX; ly = e.clientY;
-    canvas.setPointerCapture(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
   });
   canvas.addEventListener("pointermove", (e) => {
     if (dragging) {

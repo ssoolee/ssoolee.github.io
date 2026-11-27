@@ -88,21 +88,25 @@ export function makePerson(o) {
 
 // ---------- 평안이 (ypcs 저장소의 캐릭터 시트를 3D로 옮김) ----------
 // 바뀌지 않는 네 가지: 말려 올라간 물결 머리 · 오른쪽 머리의 연꽃 · 모서리 없는 둥근 체형 · 몸을 가로지르는 이중 물결
+// 그림체에 맞춰 카툰 셰이딩(3단 음영)과 네이비 외곽선으로 그린다.
 const PY = { blue: "#8DD3F0", mint: "#A8DCD2", ivory: "#FCF3E3", pink: "#F5B3C3", navy: "#16344F", teal: "#2C5F5C" };
+const TIP_Y = 2.55; // 물방울 끝 높이 (통통하고 낮게)
 
 function dropletProfile() {
   const pts = [];
-  const R = 1.15, cy = 1.15;
-  for (let i = 0; i <= 24; i++) { // 아래쪽 둥근 부분
-    const a = -Math.PI / 2 + (i / 24) * (Math.PI / 2 + 0.55);
-    pts.push(new THREE.Vector2(Math.max(0.001, R * Math.cos(a)), cy + R * Math.sin(a)));
+  const R = 1.16, cy = 1.1;
+  for (let i = 0; i <= 26; i++) { // 아래쪽: 살짝 눌린 둥근 배
+    const a = -Math.PI / 2 + (i / 26) * (Math.PI / 2 + 0.42);
+    const r = R * Math.cos(a), y = cy + R * Math.sin(a) * (a < 0 ? 0.93 : 1);
+    pts.push(new THREE.Vector2(Math.max(0.001, r), y + (a < 0 ? R * 0.07 : 0)));
   }
-  const [r1, y1] = [pts.at(-1).x, pts.at(-1).y];
-  for (let i = 1; i <= 18; i++) { // 위로 갈수록 가늘어지는 물방울 끝
-    const s = i / 18;
-    pts.push(new THREE.Vector2(Math.max(0.1, r1 * Math.pow(1 - s, 1.25)), y1 + (3.0 - y1) * s));
+  const r1 = pts.at(-1).x, y1 = pts.at(-1).y;
+  for (let i = 1; i <= 20; i++) { // 위로: 부드럽게 좁아지는 물방울 끝
+    const s = i / 20;
+    const r = r1 * (1 - s) ** 1.15 * (1 + 0.25 * Math.sin(s * Math.PI) * (1 - s));
+    pts.push(new THREE.Vector2(Math.max(0.17, r), y1 + (TIP_Y - y1) * s));
   }
-  pts.push(new THREE.Vector2(0.001, 3.02));
+  pts.push(new THREE.Vector2(0.001, TIP_Y + 0.02));
   return pts;
 }
 
@@ -112,22 +116,28 @@ function pyeonganiTexture(pts) {
   c.width = W; c.height = H;
   const g = c.getContext("2d");
   const n = pts.length - 1;
-  // 높이 y → 텍스처 v, 그 높이의 반지름
   const at = (y) => {
     for (let i = 1; i <= n; i++) if (pts[i].y >= y) {
       const f = (y - pts[i - 1].y) / (pts[i].y - pts[i - 1].y || 1);
       return { v: (i - 1 + f) / n, r: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f };
     }
-    return { v: 1, r: 0.1 };
+    return { v: 1, r: 0.17 };
   };
-  const Y = (y) => (1 - at(y).v) * H;            // 캔버스 세로 위치
-  const X = (dx, y) => W / 2 + (dx / (2 * Math.PI * at(y).r)) * W; // 앞면(u=0.5) 기준 가로 위치
+  const Y = (y) => (1 - at(y).v) * H;
+  const X = (dx, y) => W / 2 + (dx / (2 * Math.PI * at(y).r)) * W;
+  const dX = (dx, y) => X(dx, y) - W / 2;
 
   g.fillStyle = PY.blue;
   g.fillRect(0, 0, W, H);
-  // 이중 물결: 아랫배는 민트, 흰 물결 두 줄 (가로로 이어지도록 정수 주기)
-  const wave = (y0, amp, k = 5, ph = 0) => (x) => Y(y0) + Math.sin((x / W) * Math.PI * 2 * k + ph) * amp;
-  const top = wave(1.02, 7, 5, 0.4);
+  // 위쪽 반짝임 (그림의 하이라이트)
+  g.fillStyle = "rgba(255,255,255,.38)";
+  g.beginPath();
+  g.ellipse(X(-0.4, 2.12), Y(2.12), dX(0.11, 2.12), (Y(2.0) - Y(2.24)) / 2, 0, 0, Math.PI * 2);
+  g.fill();
+
+  // 이중 물결: 아랫배 민트 + 흰 물결 두 줄 (정수 주기라 이음매 없음)
+  const wave = (y0, amp, k, ph) => (x) => Y(y0) + Math.sin((x / W) * Math.PI * 2 * k + ph) * amp;
+  const top = wave(0.74, 9, 4, 0.9);
   g.fillStyle = PY.mint;
   g.beginPath();
   g.moveTo(0, H);
@@ -137,68 +147,80 @@ function pyeonganiTexture(pts) {
   g.fill();
   g.strokeStyle = "#ffffff";
   g.lineCap = "round";
-  for (const [y0, w, ph] of [[0.92, 10, 0.4], [0.62, 9, 1.6]]) {
-    const f = wave(y0, 8, 5, ph);
+  for (const [y0, w, ph] of [[0.68, 12, 0.9], [0.42, 11, 2.2]]) {
+    const f = wave(y0, 10, 4, ph);
     g.lineWidth = w;
     g.beginPath();
     for (let x = 0; x <= W; x += 8) (x ? g.lineTo(x, f(x)) : g.moveTo(x, f(x)));
     g.stroke();
   }
-  // 얼굴: 아이보리 타원
-  const fy = 1.72;
+
+  // 얼굴: 크고 둥근 아이보리 (몸 앞면 대부분을 차지)
+  const fy = 1.66;
+  const fw = dX(0.7, fy), fh = (Y(fy - 0.43) - Y(fy + 0.43)) / 2;
   g.fillStyle = PY.ivory;
   g.beginPath();
-  g.ellipse(W / 2, Y(fy), X(0.62, fy) - W / 2, (Y(fy - 0.42) - Y(fy + 0.42)) / 2, 0, 0, Math.PI * 2);
+  g.ellipse(W / 2, Y(fy), fw, fh, 0, 0, Math.PI * 2);
   g.fill();
-  // 볼터치
-  g.fillStyle = PY.pink;
+  // 볼터치: 가장자리가 번지는 분홍
   for (const s of [-1, 1]) {
+    const bx = X(s * 0.47, fy - 0.16), by = Y(fy - 0.16);
+    const grd = g.createRadialGradient(bx, by, 0, bx, by, 30);
+    grd.addColorStop(0, "rgba(245,150,170,.95)");
+    grd.addColorStop(0.6, "rgba(245,170,190,.6)");
+    grd.addColorStop(1, "rgba(245,179,195,0)");
+    g.fillStyle = grd;
     g.beginPath();
-    g.ellipse(X(s * 0.4, fy - 0.12), Y(fy - 0.12), 16, 11, 0, 0, Math.PI * 2);
+    g.ellipse(bx, by, 30, 21, 0, 0, Math.PI * 2);
     g.fill();
   }
-  // 감은 눈 (살짝 휜 선)
+  // 감은 눈: 굵고 짧은 곡선 + 바깥쪽 작은 속눈썹
   g.strokeStyle = PY.navy;
-  g.lineWidth = 7;
+  g.lineCap = "round";
   for (const s of [-1, 1]) {
-    const cx = X(s * 0.27, fy + 0.07), cyy = Y(fy + 0.07);
+    const cx = X(s * 0.31, fy + 0.08), cy = Y(fy + 0.08);
+    g.lineWidth = 11;
     g.beginPath();
-    g.moveTo(cx - 15, cyy);
-    g.quadraticCurveTo(cx, cyy + 3, cx + 15, cyy);
+    g.moveTo(cx - 19, cy - 2);
+    g.quadraticCurveTo(cx, cy + 7, cx + 19, cy - 2);
+    g.stroke();
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(cx + s * 19, cy - 2);
+    g.lineTo(cx + s * 27, cy - 9);
     g.stroke();
   }
   // ω 입
-  g.lineWidth = 5;
-  const mx = W / 2, my = Y(fy - 0.08);
+  g.lineWidth = 7;
+  const mx = W / 2, my = Y(fy - 0.1);
   g.beginPath();
-  g.arc(mx - 7, my, 7, 0.1 * Math.PI, 0.9 * Math.PI);
-  g.moveTo(mx + 14, my);
-  g.arc(mx + 7, my, 7, 0.1 * Math.PI, 0.9 * Math.PI);
+  g.arc(mx - 10, my, 10, 0.05 * Math.PI, 0.95 * Math.PI);
+  g.moveTo(mx + 20, my);
+  g.arc(mx + 10, my, 10, 0.05 * Math.PI, 0.95 * Math.PI);
   g.stroke();
 
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 
-// 물결 머리: 끝으로 갈수록 가늘어지며 안쪽으로 말리는 관
+// 물결 머리: 물방울 끝과 같은 굵기로 시작해 가늘어지며 안쪽으로 말린다
 function curlGeometry() {
-  const cx = 0.32, cy = 0.1;
-  const pts = [];
+  const cx = 0.3, cy = 0.2;
+  const pts = [new THREE.Vector3(0, -0.2, 0), new THREE.Vector3(-0.02, 0.0, 0)];
   for (let i = 0; i <= 40; i++) {
-    const p = i / 40, th = Math.PI - p * 1.8 * Math.PI, R = 0.32 * (1 - 0.6 * p);
+    const p = i / 40, th = Math.PI - p * 1.8 * Math.PI, R = 0.3 * (1 - 0.55 * p);
     pts.push(new THREE.Vector3(cx + R * Math.cos(th), cy + R * Math.sin(th), 0));
   }
-  pts.unshift(new THREE.Vector3(0, -0.12, 0)); // 몸에서 매끈하게 이어지도록 조금 아래에서 시작
   const curve = new THREE.CatmullRomCurve3(pts);
-  const TS = 64, RS = 12;
+  const TS = 72, RS = 14;
   const geo = new THREE.TubeGeometry(curve, TS, 1, RS, false);
   const pos = geo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
   for (let i = 0; i <= TS; i++) {
     const t = i / TS;
     curve.getPointAt(t, c);
-    const r = 0.15 * (1 - t) + 0.035 * t; // 굵기: 0.15 → 0.035
+    const r = 0.19 * (1 - t) ** 0.9 + 0.06 * t;
     for (let j = 0; j <= RS; j++) {
       const k = i * (RS + 1) + j;
       v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r).add(c);
@@ -206,10 +228,8 @@ function curlGeometry() {
     }
   }
   geo.computeVertexNormals();
-  // 끝을 둥글게 막는 작은 공
-  const capPt = curve.getPointAt(1);
-  const cap = new THREE.SphereGeometry(0.035, 10, 8).translate(capPt.x, capPt.y, capPt.z);
-  return mergeGeos([geo, cap]);
+  const end = curve.getPointAt(1);
+  return mergeGeos([geo, new THREE.SphereGeometry(0.06, 12, 10).translate(end.x, end.y, end.z)]);
 }
 function mergeGeos(list) {
   const pos = [], nor = [], idx = [];
@@ -222,78 +242,101 @@ function mergeGeos(list) {
     off += g.attributes.position.count;
   }
   const m = new THREE.BufferGeometry();
-  m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  m.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  m.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  m.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
   m.setIndex(idx);
   return m;
 }
 
+// 외곽선: 법선 방향으로 조금 부풀린 뒷면을 네이비로 칠한다
+function outlineMaterial(thickness) {
+  return new THREE.ShaderMaterial({
+    uniforms: { color: { value: new THREE.Color(PY.navy) }, thickness: { value: thickness } },
+    vertexShader: "uniform float thickness; void main(){ vec3 p = position + normal * thickness; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }",
+    fragmentShader: "uniform vec3 color; void main(){ gl_FragColor = vec4(color, 1.0);\n#include <colorspace_fragment>\n}",
+    side: THREE.BackSide,
+  });
+}
+
 let pyCache = null;
+function pyAssets() {
+  if (pyCache) return pyCache;
+  const pts = dropletProfile();
+  const grad = new THREE.DataTexture(new Uint8Array([150, 150, 150, 255, 215, 215, 215, 255, 255, 255, 255, 255]), 3, 1);
+  grad.minFilter = grad.magFilter = THREE.NearestFilter;
+  grad.needsUpdate = true;
+  const toon = (o) => new THREE.MeshToonMaterial({ gradientMap: grad, ...o });
+  const tex = pyeonganiTexture(pts);
+  pyCache = {
+    bodyGeo: new THREE.LatheGeometry(pts, 56, Math.PI), // 이음매를 뒤로 → 얼굴(u=0.5)이 +z(앞)
+    bodyMat: toon({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.18 }),
+    blueMat: toon({ color: PY.blue, emissive: PY.blue, emissiveIntensity: 0.18 }),
+    pinkMat: toon({ color: PY.pink, emissive: PY.pink, emissiveIntensity: 0.25 }),
+    pinkDeep: toon({ color: "#ef9db2", emissive: "#ef9db2", emissiveIntensity: 0.25 }),
+    tealMat: toon({ color: PY.teal, emissive: PY.teal, emissiveIntensity: 0.15 }),
+    line: outlineMaterial(0.045),
+    lineThin: outlineMaterial(0.025),
+    curl: curlGeometry(),
+    arm: new THREE.CapsuleGeometry(0.2, 0.26, 6, 14).translate(0, -0.26, 0),
+    foot: new THREE.SphereGeometry(0.27, 16, 12).scale(1, 0.62, 1.2).translate(0, -0.13, 0.06),
+    petal: new THREE.SphereGeometry(1, 12, 8).translate(0, 1, 0), // 밑동이 원점
+  };
+  for (const m of [pyCache.bodyMat, pyCache.blueMat, pyCache.pinkMat, pyCache.pinkDeep, pyCache.tealMat]) m.toneMapped = false;
+  return pyCache;
+}
+
 export function makePyeongani() {
-  if (!pyCache) {
-    const pts = dropletProfile();
-    pyCache = {
-      bodyGeo: new THREE.LatheGeometry(pts, 48, Math.PI), // 이음매를 뒤로 → 얼굴(u=0.5)이 +z(앞)
-      bodyMat: null,
-      blueMat: new THREE.MeshPhysicalMaterial({ color: PY.blue, emissive: PY.blue, emissiveIntensity: 0.22, toneMapped: false, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.3 }),
-      pinkMat: new THREE.MeshStandardMaterial({ color: PY.pink, emissive: PY.pink, emissiveIntensity: 0.3, roughness: 0.6, toneMapped: false }),
-      pinkDeep: new THREE.MeshStandardMaterial({ color: "#f09cb1", emissive: "#f09cb1", emissiveIntensity: 0.3, roughness: 0.6, toneMapped: false }),
-      tealMat: new THREE.MeshStandardMaterial({ color: PY.teal, roughness: 0.7 }),
-      ball: new THREE.SphereGeometry(1, 16, 12),
-      arm: new THREE.CapsuleGeometry(0.17, 0.42, 4, 10).translate(0, -0.3, 0),
-      foot: new THREE.CapsuleGeometry(0.2, 0.16, 4, 10).rotateX(Math.PI / 2).translate(0, -0.18, 0.05),
-      petal: new THREE.SphereGeometry(1, 10, 8).translate(0, 1, 0), // 밑동이 원점: 피어나는 각도로 돌리기 쉽게
-      curl: curlGeometry(),
-    };
-    // 톤매핑에 색이 탁해지지 않도록 같은 그림을 살짝 스스로 빛나게 한다
-    const tex = pyeonganiTexture(pts);
-    pyCache.bodyMat = new THREE.MeshPhysicalMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.22, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.3 });
-    pyCache.bodyMat.toneMapped = false; // 캐릭터 시트 색을 그대로
-  }
-  const C = pyCache;
+  const C = pyAssets();
   const g = new THREE.Group();
   const body = new THREE.Group();
   g.add(body);
-  const shadowed = (m) => { m.castShadow = true; return m; };
+  const part = (geo, mat, line = C.line) => {
+    const grp = new THREE.Group();
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    grp.add(m, new THREE.Mesh(geo, line));
+    return grp;
+  };
 
   const blob = new THREE.Group(); // 걸을 때 출렁이는 물방울 몸
+  blob.position.y = 0.2;
   body.add(blob);
-  blob.add(shadowed(new THREE.Mesh(C.bodyGeo, C.bodyMat)));
-  blob.position.y = 0.32;
+  blob.add(part(C.bodyGeo, C.bodyMat));
 
-  // 말려 올라간 물결 머리: 끝에서 위로 올라가 오른쪽(보는 사람 기준)으로 말려 내려온다
-  const head = new THREE.Group();
-  head.position.set(0, 3.0, 0);
+  const head = new THREE.Group(); // 물결 머리 (흔들림)
+  head.position.set(0, TIP_Y - 0.05, 0);
   blob.add(head);
-  head.add(shadowed(new THREE.Mesh(C.curl, C.blueMat)));
-  // 연꽃: 오른쪽 머리에 고정 (머리가 흔들려도 그대로 있도록 몸에 붙인다). 바깥 꽃잎 5장 + 안쪽 3장
+  head.add(part(C.curl, C.blueMat));
+
+  // 연꽃: 오른쪽 머리에 고정 (머리가 흔들려도 그대로). 바깥 5장 + 안쪽 3장
   const lotus = new THREE.Group();
-  lotus.position.set(0.48, 2.4, 0.2);
-  lotus.rotation.set(0.25, 0, -0.75);
-  for (const [n, tilt, size, m, off] of [[5, 0.85, 1, C.pinkMat, 0], [3, 0.35, 0.8, C.pinkDeep, 0.6]]) {
-    for (let i = 0; i < n; i++) {
-      const pet = new THREE.Mesh(C.petal, m);
-      pet.rotation.order = 'YXZ';
-      pet.rotation.y = (i / n) * Math.PI * 2 + off;
+  lotus.position.set(0.5, 2.05, 0.22);
+  lotus.rotation.set(0.3, 0, -0.85);
+  for (const [cnt, tilt, size, m, off] of [[5, 0.95, 1, C.pinkMat, 0], [3, 0.4, 0.78, C.pinkDeep, 0.6]]) {
+    for (let i = 0; i < cnt; i++) {
+      const pet = part(C.petal, m, C.lineThin);
+      pet.rotation.order = "YXZ";
+      pet.rotation.y = (i / cnt) * Math.PI * 2 + off;
       pet.rotation.x = tilt;
-      pet.scale.set(0.11 * size, 0.25 * size, 0.06 * size);
+      pet.scale.set(0.12 * size, 0.24 * size, 0.07 * size);
       lotus.add(pet);
     }
   }
   blob.add(lotus);
 
-  // 뭉툭한 팔
+  // 뭉툭한 팔: 몸 옆에 살짝 벌려 붙인다
   const armL = new THREE.Group(), armR = new THREE.Group();
-  armL.position.set(-1.0, 1.25, 0.05);
-  armR.position.set(1.0, 1.25, 0.05);
-  armL.rotation.z = -0.55;
-  armR.rotation.z = 0.55;
-  for (const a of [armL, armR]) { a.add(shadowed(new THREE.Mesh(C.arm, C.blueMat))); blob.add(a); }
-  // 짧은 발
+  armL.position.set(-1.08, 1.05, 0.08);
+  armR.position.set(1.08, 1.05, 0.08);
+  armL.rotation.z = -0.62;
+  armR.rotation.z = 0.62;
+  for (const a of [armL, armR]) { a.add(part(C.arm, C.blueMat)); blob.add(a); }
+
+  // 짧고 통통한 발
   const legL = new THREE.Group(), legR = new THREE.Group();
-  legL.position.set(-0.38, 0.38, 0);
-  legR.position.set(0.38, 0.38, 0);
-  for (const l of [legL, legR]) { l.add(shadowed(new THREE.Mesh(C.foot, C.tealMat))); body.add(l); }
+  legL.position.set(-0.42, 0.24, 0);
+  legR.position.set(0.42, 0.24, 0);
+  for (const l of [legL, legR]) { l.add(part(C.foot, C.tealMat)); body.add(l); }
 
   g.userData.rig = { body, legL, legR, armL, armR, head, blob, phase: 0, wobble: true };
   return g;

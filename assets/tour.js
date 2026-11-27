@@ -464,7 +464,7 @@ function init() {
 
   // 주인공: 평안이
   const player = makePyeongani();
-  player.scale.setScalar(0.62);
+  player.scale.setScalar(0.72);
   player.add(makeRing("#8DD3F0"));
   player.visible = false;
   scene.add(player);
@@ -635,7 +635,7 @@ function init() {
   canvas.addEventListener("pointerdown", (e) => {
     if (!walking) return;
     drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
-    canvas.setPointerCapture(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
   });
   canvas.addEventListener("pointermove", (e) => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -663,7 +663,7 @@ function init() {
       joyV.x = dx / R; joyV.y = dy / R;
       joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
     };
-    joy.addEventListener("pointerdown", (e) => { jid = e.pointerId; joy.setPointerCapture(jid); setJoy(e); e.stopPropagation(); });
+    joy.addEventListener("pointerdown", (e) => { jid = e.pointerId; try { joy.setPointerCapture(jid); } catch {} setJoy(e); e.stopPropagation(); });
     joy.addEventListener("pointermove", (e) => { if (e.pointerId === jid) setJoy(e); });
     const end = () => { jid = null; joyV.x = joyV.y = 0; joyKnob.style.transform = ""; };
     joy.addEventListener("pointerup", end);
