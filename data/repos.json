@@ -1,0 +1,299 @@
+{
+  "fetchedAt": "2026-11-27T01:57:39.149Z",
+  "repos": [
+    {
+      "name": "exam",
+      "description": "",
+      "html_url": "https://github.com/ssoolee/exam",
+      "homepage": "",
+      "pages_url": "",
+      "language": "HTML",
+      "languages": {
+        "HTML": 58445
+      },
+      "stars": 0,
+      "forks": 0,
+      "topics": [],
+      "license": "",
+      "archived": false,
+      "created": "2026-11-25T04:31:34Z",
+      "pushed": "2026-11-25T06:00:02Z"
+    },
+    {
+      "name": "aiyptrip",
+      "description": "양평 AI 여행 코스 추천 — Next.js 16 + LLM 에이전트 파이프라인 (Firebase App Hosting)",
+      "html_url": "https://github.com/ssoolee/aiyptrip",
+      "homepage": "",
+      "pages_url": "",
+      "language": "TypeScript",
+      "languages": {
+        "TypeScript": 611275,
+        "CSS": 11321,
+        "JavaScript": 4601
+      },
+      "stars": 0,
+      "forks": 0,
+      "topics": [],
+      "license": "",
+      "archived": false,
+      "created": "2026-10-28T23:26:49Z",
+      "pushed": "2026-11-23T00:45:14Z"
+    },
+    {
+      "name": "ypcs",
+      "description": "평안이 — 양평의 '평'을 맡은 비공식 창작 캐릭터 소개 페이지",
+      "html_url": "https://github.com/ssoolee/ypcs",
+      "homepage": "",
+      "pages_url": "",
+      "language": "HTML",
+      "languages": {
+        "HTML": 43272
+      },
+      "stars": 0,
+      "forks": 0,
+      "topics": [],
+      "license": "",
+      "archived": false,
+      "created": "2026-10-27T05:56:10Z",
+      "pushed": "2026-10-30T13:11:01Z"
+    },
+    {
+      "name": "yptrip",
+      "description": "(사용중단) 양평 AI 여행 코스 추천 앱",
+      "html_url": "https://github.com/ssoolee/yptrip",
+      "homepage": "https://yptrip.vercel.app",
+      "pages_url": "",
+      "language": "TypeScript",
+      "languages": {
+        "TypeScript": 298193,
+        "CSS": 5679,
+        "HTML": 811,
+        "JavaScript": 559
+      },
+      "stars": 0,
+      "forks": 0,
+      "topics": [],
+      "license": "",
+      "archived": false,
+      "created": "2026-09-28T06:11:33Z",
+      "pushed": "2026-10-27T04:51:16Z"
+    },
+    {
+      "name": "excelsum",
+      "description": "동일 서식의 엑셀 파일 여러 개를 하나로 통합 정리하는 웹서비스",
+      "html_url": "https://github.com/ssoolee/excelsum",
+      "homepage": "https://excelsum-two.vercel.app",
+      "pages_url": "",
+      "language": "TypeScript",
+      "languages": {
+        "TypeScript": 115332,
+        "CSS": 22488,
+        "JavaScript": 6151
+      },
+      "stars": 0,
+      "forks": 0,
+      "topics": [],
+      "license": "",
+      "archived": false,
+      "created": "2026-09-08T08:28:13Z",
+      "pushed": "2026-10-26T07:50:31Z"
+    },
+    {
+      "name": "newcard",
+      "description": "On-device business-card scanner PWA (React + Firebase, Korean field normalization)",
+      "html_url": "https://github.com/ssoolee/newcard",
+      "homepage": "",
+      "pages_url": "",
+      "language": "TypeScript",
+      "languages": {
+        "TypeScript": 99109,
+        "CSS": 17217,
+        "JavaScript": 3507,
+        "HTML": 2490
+      },
+      "stars": 0,
+      "forks": 0,
+      "topics": [],
+      "license": "",
+      "archived": false,
+      "created": "2026-10-18T11:00:00Z",
+      "pushed": "2026-10-19T20:42:02Z"
+    },
+    {
+      "name": "bokji-app",
+      "description": "(사용중지) 양평군민 맞춤복지 포털 - 복지 자격확인 자가진단 및 맞춤형 복지서비스 안내 웹앱",
+      "html_url": "https://github.com/ssoolee/bokji-app",
+      "homepage": "https://bokji-app.vercel.app",
+      "pages_url": "",
+      "language": "TypeScript",
+      "languages": {
+        "TypeScript": 117308,
+        "CSS": 6140,
+        "HTML": 1566
+      },
+      "stars": 0,
+      "forks": 0,
+      "topics": [],
+      "license": "",
+      "archived": false,
+      "created": "2026-09-04T07:04:49Z",
+      "pushed": "2026-10-14T01:48:49Z"
+    },
+    {
+      "name": "welflow-website",
+      "description": "Welflow — 복지행정 스타트업 영문 반응형 홈페이지 (가상 브랜드 데모)",
+      "html_url": "https://github.com/ssoolee/welflow-website",
+      "homepage": "https://welflow-website.vercel.app",
+      "pages_url": "https://ssoolee.github.io/welflow-website/",
+      "language": "HTML",
+      "languages": {
+        "HTML": 74714
+      },
+      "stars": 0,
+      "forks": 0,
+      "topics": [],
+      "license": "",
+      "archived": false,
+      "created": "2026-10-08T13:51:50Z",
+      "pushed": "2026-10-09T09:38:22Z"
+    },
+    {
+      "name": "todo2list",
+      "description": "Doable — 비밀번호로 잠그는 나만의 모바일 반응형 할 일 리스트 (PWA, 로그인 없음, 로컬 암호화)",
+      "html_url": "https://github.com/ssoolee/todo2list",
+      "homepage": "https://todo2list.vercel.app",
+      "pages_url": "https://ssoolee.github.io/todo2list/",
+      "language": "TypeScript",
+      "languages": {
+        "TypeScript": 125943,
+        "CSS": 10316,
+        "JavaScript": 2847,
+        "HTML": 858
+      },
+      "stars": 0,
+      "forks": 0,
+      "topics": [],
+      "license": "",
+      "archived": false,
+      "created": "2026-09-21T11:25:40Z",
+      "pushed": "2026-09-21T11:26:21Z"
+    },
+    {
+      "name": "todo-app",
+      "description": "모바일 반응형 할일 리스트 웹앱 (Supabase 연동)",
+      "html_url": "https://github.com/ssoolee/todo-app",
+      "homepage": "",
+      "pages_url": "",
+      "language": "JavaScript",
+      "languages": {
+        "JavaScript": 3812,
+        "CSS": 1772,
+        "HTML": 1029
+      },
+      "stars": 0,
+      "forks": 0,
+      "topics": [],
+      "license": "",
+      "archived": false,
+      "created": "2026-09-17T10:28:57Z",
+      "pushed": "2026-09-17T10:29:35Z"
+    },
+    {
+      "name": "text-bridge",
+      "description": "",
+      "html_url": "https://github.com/ssoolee/text-bridge",
+      "homepage": "",
+      "pages_url": "",
+      "language": "TypeScript",
+      "languages": {
+        "TypeScript": 251355,
+        "Shell": 18709,
+        "JavaScript": 15721
+      },
+      "stars": 0,
+      "forks": 0,
+      "topics": [],
+      "license": "",
+      "archived": false,
+      "created": "2026-09-12T07:20:47Z",
+      "pushed": "2026-09-12T07:24:06Z"
+    },
+    {
+      "name": "yp-trashapp",
+      "description": "",
+      "html_url": "https://github.com/ssoolee/yp-trashapp",
+      "homepage": "https://yp-trashapp.vercel.app",
+      "pages_url": "https://ssoolee.github.io/yp-trashapp/",
+      "language": "JavaScript",
+      "languages": {
+        "JavaScript": 54217,
+        "CSS": 30206,
+        "HTML": 12844
+      },
+      "stars": 0,
+      "forks": 0,
+      "topics": [],
+      "license": "",
+      "archived": false,
+      "created": "2026-09-03T04:02:11Z",
+      "pushed": "2026-09-03T04:45:09Z"
+    },
+    {
+      "name": "yp-tour-app",
+      "description": "양평군 여행코스 추천 모바일 웹서비스 — 9개 코스 유형(혼자/연인/가족/친구/반려견/반려묘/MBTI/축제/랜덤) 추천, 자연어 검색·AI 문구 생성(OpenRouter), 한국관광공사 TourAPI 연동. Next.js 16 App Router + TypeScript.",
+      "html_url": "https://github.com/ssoolee/yp-tour-app",
+      "homepage": "",
+      "pages_url": "",
+      "language": "TypeScript",
+      "languages": {
+        "TypeScript": 274172,
+        "CSS": 41093,
+        "JavaScript": 4014
+      },
+      "stars": 0,
+      "forks": 0,
+      "topics": [],
+      "license": "",
+      "archived": false,
+      "created": "2026-09-02T08:10:00Z",
+      "pushed": "2026-09-02T08:10:48Z"
+    },
+    {
+      "name": "shopping-listapp",
+      "description": "(사용중지) 이름과 다르게 실제는 같이 쓰는 메모장 — 여러 사람이 함께 보고 쓰는 실시간 체크리스트 앱입니다.",
+      "html_url": "https://github.com/ssoolee/shopping-listapp",
+      "homepage": "https://shopping-listapp-goznuki.vercel.app",
+      "pages_url": "",
+      "language": "HTML",
+      "languages": {
+        "HTML": 18188
+      },
+      "stars": 0,
+      "forks": 0,
+      "topics": [],
+      "license": "",
+      "archived": false,
+      "created": "2026-08-28T12:00:04Z",
+      "pushed": "2026-08-29T08:42:24Z"
+    },
+    {
+      "name": "welfare_dict",
+      "description": "",
+      "html_url": "https://github.com/ssoolee/welfare_dict",
+      "homepage": "",
+      "pages_url": "https://ssoolee.github.io/welfare_dict/",
+      "language": "HTML",
+      "languages": {
+        "HTML": 6784,
+        "JavaScript": 1152
+      },
+      "stars": 0,
+      "forks": 0,
+      "topics": [],
+      "license": "",
+      "archived": false,
+      "created": "2026-08-03T08:18:58Z",
+      "pushed": "2026-08-03T08:24:10Z"
+    }
+  ]
+}

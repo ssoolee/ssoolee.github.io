@@ -1,0 +1,221 @@
+{
+  "site": {
+    "owner": "ssoolee",
+    "logo": "ssoolee 작업실",
+    "clockLabel": "양평",
+    "kicker": "ssoolee · GitHub 작업 모음",
+    "heroLines": ["복지 현장과 양평에서", "하나씩 만들어 본"],
+    "heroCopy": "일하다 불편했던 것, 동네에 있었으면 좋겠던 것을 직접 만들었습니다.<br>대부분 링크만 열면 바로 쓸 수 있습니다.",
+    "about": "복지 업무와 양평이라는 동네를 중심으로, 필요한 도구를 직접 만들어 쓰고 있습니다. 대부분 모바일에서 바로 열리는 웹앱이고, 기획 문서(PRD)부터 배포까지 AI 코딩 에이전트와 함께 진행합니다.",
+    "exclude": ["ssoolee", "ssoolee.github.io"]
+  },
+  "categories": [
+    { "key": "welfare", "label": "복지·행정" },
+    { "key": "yp", "label": "양평" },
+    { "key": "tool", "label": "생활 도구" },
+    { "key": "etc", "label": "학습·기타" }
+  ],
+  "projects": [
+    {
+      "repo": "newcard",
+      "cat": "tool",
+      "label": "AI Scanner",
+      "ko": "명함 찍으면 연락처로",
+      "desc": "휴대폰으로 명함을 찍거나 여러 장을 불러오면 AI가 연락처 정보를 읽어 내 폰 연락처에 저장하거나 공유합니다. 명함 정보는 서버가 아니라 기기에만 남습니다.",
+      "feats": [
+        ["로그인 없음", "익명 인증이 뒤에서 동작해 로그인 화면 없이 바로 씁니다."],
+        ["기기에만 저장", "명함 데이터는 IndexedDB에만 두고 서버는 사용 횟수만 셉니다."],
+        ["구조화 인식", "Gemini 2.5 Flash의 responseSchema로 이름·직함·전화를 필드별로 받습니다."],
+        ["비용 방어", "App Check와 사용자당 일 100건 한도로 남용을 막습니다."]
+      ],
+      "stack": "React · Vite · Firebase Functions · Gemini",
+      "featured": true
+    },
+    {
+      "repo": "aiyptrip",
+      "cat": "yp",
+      "label": "AI Agent",
+      "ko": "양평 AI 여행 코스",
+      "desc": "원하는 여행을 문장으로 적거나 동행 유형을 고르면 LLM 에이전트가 동선과 시간대를 따져 1~2일 코스를 짜고, 지도·사진·연락처까지 한 화면에 보여줍니다.",
+      "feats": [
+        ["자연어 요청", "“아이랑 조용한 카페 들르는 하루”처럼 적으면 코스가 나옵니다."],
+        ["에이전트 파이프라인", "장소 검색, 동선 정리, 문구 작성을 단계별 에이전트가 나눠 맡습니다."],
+        ["실제 데이터", "네이버 지도·지역 검색과 공공데이터포털 TourAPI를 씁니다."],
+        ["모델 전환", "Gemini와 Claude를 환경 변수 하나로 바꿉니다."]
+      ],
+      "stack": "Next.js 16 · Tailwind 4 · Firebase · Gemini/Claude",
+      "featured": true
+    },
+    {
+      "repo": "todo2list",
+      "cat": "tool",
+      "label": "PWA",
+      "title": "Doable",
+      "ko": "비밀번호로 잠그는 할 일",
+      "desc": "회원가입도 서버도 없이, 비밀번호 하나로 이 기기에 저장된 할 일을 암호화해 잠급니다. 오프라인에서도 완전히 동작합니다.",
+      "feats": [
+        ["문장으로 입력", "“내일 #업무 보고서 쓰기”라고 적으면 날짜와 태그를 알아서 읽습니다."],
+        ["진짜 암호화", "AES-GCM 256 데이터 키를 PBKDF2(60만 회)로 감쌉니다."],
+        ["자동 잠금", "앱을 벗어나거나 입력이 없으면 잠기고 목록이 화면에서 사라집니다."],
+        ["손에 맞는 조작", "스와이프 완료·삭제, 드래그 재정렬, 되돌리기를 지원합니다."]
+      ],
+      "stack": "TypeScript · IndexedDB · Web Crypto · PWA"
+    },
+    {
+      "repo": "welfare_dict",
+      "cat": "welfare",
+      "label": "PWA",
+      "title": "복지용어 백과",
+      "ko": "신규 담당자용 용어 사전",
+      "desc": "신규 사회복지 담당자를 위한 모바일 사전입니다. 복지용어 100개를 10개 분류로 정리하고 실무 팁과 자주 쓰는 사이트를 담았습니다.",
+      "feats": [
+        ["초성 검색", "ㄱㅈㅈㅇㅅㄷ만 쳐도 ‘기준 중위소득’이 나옵니다."],
+        ["색인과 분류", "ㄱㄴㄷ 색인과 분류 필터로 훑어볼 수 있습니다."],
+        ["형광펜", "자주 보는 용어를 즐겨찾기로 기기에 저장합니다."],
+        ["오프라인", "홈 화면에 추가하면 앱처럼 열리고 인터넷 없이도 됩니다."]
+      ],
+      "stack": "HTML · JavaScript · Service Worker"
+    },
+    {
+      "repo": "welflow-website",
+      "cat": "welfare",
+      "label": "Landing",
+      "title": "Welflows",
+      "ko": "복지행정 스타트업 홈페이지 (가상 브랜드)",
+      "desc": "복지서비스 이용을 돕는 가상 스타트업의 영문 반응형 홈페이지입니다. 주민이 어려운 제도명 대신 생활 속 필요에서 출발하도록 구성했습니다.",
+      "feats": [
+        ["분야 탐색", "가족·보육, 주거, 일자리, 건강·돌봄, 장애, 노년기 6개 분야로 나눴습니다."],
+        ["검색과 필터", "키워드 검색, 분야 필터, 결과 없음 안내를 갖췄습니다."],
+        ["단일 파일", "HTML·CSS·JS·SVG 아이콘이 파일 하나에 들어 있습니다."]
+      ],
+      "stack": "HTML · CSS · JavaScript · GitHub Pages"
+    },
+    {
+      "repo": "bokji-app",
+      "cat": "welfare",
+      "label": "AI Web",
+      "ko": "양평군민 맞춤복지 포털",
+      "desc": "복지 자격을 스스로 확인해 보고, 나에게 맞는 복지서비스를 안내받는 웹앱입니다. 지금은 운영을 멈췄습니다.",
+      "feats": [
+        ["자가진단", "몇 가지 질문으로 받을 수 있는 복지를 추려 봅니다."],
+        ["맞춤 안내", "결과에 맞는 서비스와 신청 방법을 보여줍니다."]
+      ],
+      "stack": "TypeScript · Gemini · Vercel",
+      "retired": true
+    },
+    {
+      "repo": "yp-trashapp",
+      "cat": "yp",
+      "label": "Web",
+      "title": "양평 클린가이드",
+      "ko": "읍·면별 쓰레기 배출일",
+      "desc": "양평군 12개 읍·면의 쓰레기 배출 요일과 방법을 한 화면에서 찾아봅니다.",
+      "feats": [
+        ["12개 읍·면", "내 동네를 고르면 오늘 무엇을 내놓는지 바로 보입니다."],
+        ["빌드 없는 정적 웹", "HTML·CSS·JS만으로 가볍게 열립니다."]
+      ],
+      "stack": "HTML · CSS · JavaScript · Vercel"
+    },
+    {
+      "repo": "yp-tour-app",
+      "cat": "yp",
+      "label": "Web",
+      "ko": "양평 여행코스 추천",
+      "desc": "혼자, 연인, 가족, 반려견, MBTI, 축제 등 9가지 유형으로 양평 여행코스를 추천합니다. 자연어 검색과 AI 문구 생성을 붙였습니다.",
+      "feats": [
+        ["9개 코스 유형", "혼자·연인·가족·친구·반려견·반려묘·MBTI·축제·랜덤."],
+        ["관광공사 데이터", "한국관광공사 TourAPI와 연동합니다."],
+        ["AI 문구", "OpenRouter로 코스 소개 문구를 만듭니다."]
+      ],
+      "stack": "Next.js 16 · TypeScript · TourAPI"
+    },
+    {
+      "repo": "yptrip",
+      "cat": "yp",
+      "label": "AI Agent",
+      "ko": "양평 AI 여행 코스 (이전 버전)",
+      "desc": "aiyptrip의 앞선 버전입니다. Firebase App Hosting에서 운영하다 지금은 aiyptrip으로 옮겼습니다.",
+      "feats": [
+        ["에이전트 코스 생성", "동선과 시간대를 따져 1~2일 코스를 짭니다."]
+      ],
+      "stack": "Next.js 16 · Firebase App Hosting",
+      "retired": true
+    },
+    {
+      "repo": "ypcs",
+      "cat": "yp",
+      "label": "Character",
+      "title": "평안이",
+      "ko": "양평의 ‘평’을 맡은 창작 캐릭터",
+      "desc": "잔잔한 물결을 닮은 휴식 친구 ‘평안이’를 소개하는 페이지입니다. 양평군 공식 캐릭터가 아닌 비공식 창작 캐릭터입니다.",
+      "feats": [
+        ["벤토 그리드", "장면 34컷과 캐릭터 시트를 격자로 보여줍니다."],
+        ["시트에서 온 색", "페이지 색 여섯 가지를 캐릭터 시트에서 그대로 가져왔습니다."]
+      ],
+      "stack": "HTML · CSS · Firebase Hosting",
+      "url": "https://ypcs.web.app"
+    },
+    {
+      "repo": "excelsum",
+      "cat": "tool",
+      "label": "Web",
+      "ko": "엑셀 여러 개를 하나로",
+      "desc": "같은 서식의 엑셀 파일 여러 개를 올리면 하나로 합쳐 정리해 줍니다. 취합 업무에서 복사·붙여넣기를 없애려고 만들었습니다.",
+      "feats": [
+        ["서식 그대로 취합", "같은 양식 파일을 한 번에 올려 합칩니다."],
+        ["브라우저에서 처리", "설치 없이 웹에서 바로 씁니다."]
+      ],
+      "stack": "Next.js · TypeScript · Vercel"
+    },
+    {
+      "repo": "text-bridge",
+      "cat": "tool",
+      "label": "Utility",
+      "title": "텍스트 브릿지",
+      "ko": "PC ↔ 스마트폰 텍스트 옮기기",
+      "desc": "QR 하나로 PC와 스마트폰 사이에 텍스트를 옮깁니다. 메신저에 나에게 보내기를 하지 않아도 됩니다.",
+      "feats": [
+        ["PC → 폰", "텍스트를 URL fragment에 담아 QR로 띄웁니다. 서버를 거치지 않습니다."],
+        ["폰 → PC", "256비트 토큰으로 10분간 연결하고, 끝나면 지웁니다."],
+        ["토큰 해시 저장", "전송 토큰은 해시로만 저장합니다."]
+      ],
+      "stack": "React · Tailwind · Cloudflare D1"
+    },
+    {
+      "repo": "shopping-listapp",
+      "cat": "tool",
+      "label": "Realtime",
+      "title": "같이 쓰는 메모장",
+      "ko": "여럿이 함께 보는 체크리스트",
+      "desc": "여러 사람이 같은 목록을 실시간으로 보고 체크하는 메모장입니다. 지금은 운영을 멈췄습니다.",
+      "feats": [
+        ["실시간 공유", "Supabase로 모든 방문자가 같은 목록을 봅니다."],
+        ["진행률 바", "체크한 만큼 완료율이 올라갑니다."]
+      ],
+      "stack": "HTML · Supabase · Vercel",
+      "retired": true
+    },
+    {
+      "repo": "todo-app",
+      "cat": "tool",
+      "label": "Web",
+      "ko": "Supabase 할 일 리스트",
+      "desc": "Supabase에 연동한 모바일 반응형 할 일 리스트입니다. 이후 Doable(todo2list)로 이어졌습니다.",
+      "feats": [
+        ["클라우드 저장", "Supabase에 저장해 기기를 바꿔도 이어집니다."]
+      ],
+      "stack": "JavaScript · Supabase"
+    },
+    {
+      "repo": "exam",
+      "cat": "etc",
+      "label": "Quiz",
+      "ko": "사회 퀴즈",
+      "desc": "단일 HTML 페이지로 만든 사회 과목 퀴즈입니다. Firebase Hosting에 올립니다.",
+      "feats": [
+        ["한 파일", "public/index.html 하나로 동작합니다."]
+      ],
+      "stack": "HTML · Firebase Hosting"
+    }
+  ]
+}
