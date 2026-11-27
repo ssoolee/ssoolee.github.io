@@ -71,7 +71,7 @@ const extra = snapshot.repos
 const ordered = [...curated.filter((p) => p.featured), ...curated.filter((p) => !p.featured), ...extra];
 const projects = ordered.map((p, i) => {
   const g = byName.get(p.repo);
-  const url = p.url || g.homepage || g.pages_url || "";
+  const url = p.noOpen ? "" : p.url || g.homepage || g.pages_url || ""; // noOpen: 열기 링크를 절대 만들지 않음
   return { ...p, gh: g, num: String(i + 1).padStart(2, "0"), title: p.title || p.repo, url, retired: p.retired || g.archived };
 });
 

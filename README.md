@@ -19,6 +19,7 @@ GitHub 공개 저장소를 프로젝트 목록 페이지로 보여주는 정적 
 - `projects.json`에 없는 새 공개 저장소는 GitHub 설명을 그대로 써서 목록 끝에 자동으로 붙습니다.
 - `featured: true` 는 맨 위로, `retired: true` 는 “운영 중지”로 표시하고 열기 링크를 숨깁니다.
 - 열기 링크는 `url` → 저장소 Homepage → GitHub Pages 주소 순으로 고릅니다.
+- `noOpen: true` 는 저장소에 주소가 생겨도 열기 링크를 만들지 않고 GitHub 링크만 둡니다.
 
 ## 로컬에서 보기
 

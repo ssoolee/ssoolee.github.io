@@ -170,6 +170,7 @@
     },
     {
       "repo": "text-bridge",
+      "noOpen": true,
       "cat": "tool",
       "label": "Utility",
       "title": "텍스트 브릿지",
