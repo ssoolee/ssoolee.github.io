@@ -198,11 +198,19 @@ const html = `<!doctype html>
         </div>
         <div class="tour-actions" data-reveal>
           <button class="tour-auto" type="button" aria-pressed="false">▶ 자동 투어</button>
+          <button class="walk-btn" type="button">평안이와 걷기</button>
           <a class="tour-skip" href="#work">목록으로 바로 보기 ↓</a>
         </div>
       </header>
 
       <aside class="tour-card" aria-live="polite"></aside>
+      <button class="walk-btn walk-fab" type="button">평안이와 걷기</button>
+      <div class="walk-ui">
+        <p class="walk-help"><span class="wh-key">WASD·방향키 걷기 · Shift 달리기 · 끌어서 시점 · 휠 거리 · Esc 나가기</span><span class="wh-touch">조이스틱으로 걷기 · 화면을 끌어 시점 돌리기</span></p>
+        <button class="walk-exit" type="button">✕ 걷기 끝내기</button>
+        <div class="joy" aria-hidden="true"><i></i></div>
+      </div>
+      <div class="npc-bubble" aria-live="polite"></div>
       <p class="tour-hint">스크롤하면 마을을 둘러봅니다</p>
       <div class="tour-progress" aria-hidden="true"><span class="tp-label"></span><span class="tp-bar"><i></i></span></div>
     </div>
