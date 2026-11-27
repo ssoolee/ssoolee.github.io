@@ -33,6 +33,7 @@
     },
     {
       "repo": "aiyptrip",
+      "url": "https://aiyptrip.web.app",
       "cat": "yp",
       "label": "AI Agent",
       "ko": "양평 AI 여행 코스",
@@ -208,6 +209,7 @@
     },
     {
       "repo": "exam",
+      "url": "https://exam1125.web.app",
       "cat": "etc",
       "label": "Quiz",
       "ko": "사회 퀴즈",
