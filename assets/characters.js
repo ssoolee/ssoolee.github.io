@@ -182,12 +182,14 @@ function pyeonganiTexture(pts) {
   const fw = dX(1.02, fy), fh = (Y(fy - 0.72) - Y(fy + 0.72)) / 2;
   // 찐빵 모양: 위는 넓고 둥글게 꽉 차고, 아래는 거의 평평. 위로 갈수록 몸이 좁아져 3D에서 오므라지므로 윗모서리를 더 벌린다
   const cx0 = W / 2, cy0 = Y(fy);
+  // 위쪽만 전체 높이의 15%만큼 더 올린다 (아래 끝은 그대로)
+  const fhUp = cy0 - Y(fy + 0.72 + 1.44 * 0.15);
   const bun = () => {
     g.beginPath();
     g.moveTo(cx0 - fw * 0.8, cy0 + fh * 0.8);
     g.quadraticCurveTo(cx0, cy0 + fh * 1.0, cx0 + fw * 0.8, cy0 + fh * 0.8);        // 아래: 살짝만 둥근 바닥
-    g.bezierCurveTo(cx0 + fw * 1.04, cy0 + fh * 0.66, cx0 + fw * 1.1, cy0 + fh * 0.08, cx0 + fw * 1.0, cy0 - fh * 0.36); // 볼록한 옆
-    g.bezierCurveTo(cx0 + fw * 0.86, cy0 - fh * 1.2, cx0 - fw * 0.86, cy0 - fh * 1.2, cx0 - fw * 1.0, cy0 - fh * 0.36); // 넓고 둥근 돔
+    g.bezierCurveTo(cx0 + fw * 1.04, cy0 + fh * 0.66, cx0 + fw * 1.1, cy0 + fh * 0.08, cx0 + fw * 1.0, cy0 - fhUp * 0.36); // 볼록한 옆
+    g.bezierCurveTo(cx0 + fw * 0.86, cy0 - fhUp * 1.2, cx0 - fw * 0.86, cy0 - fhUp * 1.2, cx0 - fw * 1.0, cy0 - fhUp * 0.36); // 넓고 둥근 돔
     g.bezierCurveTo(cx0 - fw * 1.1, cy0 + fh * 0.08, cx0 - fw * 1.04, cy0 + fh * 0.66, cx0 - fw * 0.8, cy0 + fh * 0.8);
     g.closePath();
   };
@@ -198,13 +200,13 @@ function pyeonganiTexture(pts) {
   g.save();
   bun();
   g.clip();
-  const sh = g.createLinearGradient(0, cy0 - fh, 0, cy0 + fh);
+  const sh = g.createLinearGradient(0, cy0 - fhUp, 0, cy0 + fh);
   sh.addColorStop(0, 'rgba(255,255,255,.55)');
   sh.addColorStop(0.45, 'rgba(255,255,255,0)');
   sh.addColorStop(0.82, 'rgba(232,212,180,0)');
   sh.addColorStop(1, 'rgba(232,212,180,.55)');
   g.fillStyle = sh;
-  g.fillRect(cx0 - fw * 1.2, cy0 - fh * 1.1, fw * 2.4, fh * 2.2);
+  g.fillRect(cx0 - fw * 1.2, cy0 - fhUp * 1.2, fw * 2.4, fhUp * 1.2 + fh * 1.1);
   g.restore();
   // 볼터치: 가장자리가 번지는 분홍
   for (const s of [-1, 1]) {
