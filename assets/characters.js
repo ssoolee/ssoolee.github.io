@@ -184,6 +184,8 @@ function pyeonganiTexture(pts) {
   const cx0 = W / 2, cy0 = Y(fy);
   // 위쪽만 전체 높이의 15%만큼 더 올린다 (아래 끝은 그대로)
   const fhUp = cy0 - Y(fy + 0.72 + 1.44 * 0.15);
+  // 눈·입·볼은 얼굴 한가운데보다 살짝 위에 둔다 (위로 늘린 얼굴에 맞춰 올림)
+  const ey = fy + 0.15;
   const bun = () => {
     g.beginPath();
     g.moveTo(cx0 - fw * 0.8, cy0 + fh * 0.8);
@@ -210,7 +212,7 @@ function pyeonganiTexture(pts) {
   g.restore();
   // 볼터치: 가장자리가 번지는 분홍
   for (const s of [-1, 1]) {
-    const bx = X(s * 0.58, fy - 0.18), by = Y(fy - 0.18);
+    const bx = X(s * 0.58, ey - 0.25), by = Y(ey - 0.25);
     const grd = g.createRadialGradient(bx, by, 0, bx, by, 36);
     grd.addColorStop(0, "rgba(245,150,170,.95)");
     grd.addColorStop(0.6, "rgba(245,170,190,.6)");
@@ -224,7 +226,7 @@ function pyeonganiTexture(pts) {
   g.strokeStyle = PY.navy;
   g.lineCap = "round";
   for (const s of [-1, 1]) {
-    const cx = X(s * 0.38, fy + 0.09), cy = Y(fy + 0.09);
+    const cx = X(s * 0.38, ey + 0.09), cy = Y(ey + 0.09);
     g.lineWidth = 13;
     g.beginPath();
     g.moveTo(cx - 23, cy - 2);
@@ -238,7 +240,7 @@ function pyeonganiTexture(pts) {
   }
   // ω 입
   g.lineWidth = 8;
-  const mx = W / 2, my = Y(fy - 0.11);
+  const mx = W / 2, my = Y(ey - 0.11);
   g.beginPath();
   g.arc(mx - 12, my, 12, 0.05 * Math.PI, 0.95 * Math.PI);
   g.moveTo(mx + 24, my);
