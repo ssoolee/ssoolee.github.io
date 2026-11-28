@@ -177,17 +177,18 @@ function pyeonganiTexture(pts) {
   }
 
   // 얼굴: 크고 둥근 아이보리 (몸 앞면 대부분을 차지)
-  const fy = 1.52;
-  const fw = dX(0.95, fy), fh = (Y(fy - 0.55) - Y(fy + 0.55)) / 2;
-  // 찐빵 모양: 위는 봉긋하게 둥글고 아래는 거의 평평, 모서리는 둥글게
+  // 원본 시트처럼 얼굴이 몸 앞면을 크게 차지한다 (가로:세로 ≈ 1.5:1, 아래는 물결 바로 위까지)
+  const fy = 1.56;
+  const fw = dX(1.02, fy), fh = (Y(fy - 0.72) - Y(fy + 0.72)) / 2;
+  // 찐빵 모양: 위는 넓고 둥글게 꽉 차고, 아래는 거의 평평. 위로 갈수록 몸이 좁아져 3D에서 오므라지므로 윗모서리를 더 벌린다
   const cx0 = W / 2, cy0 = Y(fy);
   const bun = () => {
     g.beginPath();
-    g.moveTo(cx0 - fw * 0.78, cy0 + fh * 0.78);
-    g.quadraticCurveTo(cx0, cy0 + fh * 0.98, cx0 + fw * 0.78, cy0 + fh * 0.78);       // 아래: 살짝만 둥근 바닥
-    g.bezierCurveTo(cx0 + fw * 1.06, cy0 + fh * 0.62, cx0 + fw * 1.08, cy0 + fh * 0.05, cx0 + fw * 0.9, cy0 - fh * 0.4); // 오른쪽 볼록한 옆
-    g.bezierCurveTo(cx0 + fw * 0.68, cy0 - fh * 1.02, cx0 - fw * 0.68, cy0 - fh * 1.02, cx0 - fw * 0.9, cy0 - fh * 0.4); // 봉긋한 위
-    g.bezierCurveTo(cx0 - fw * 1.08, cy0 + fh * 0.05, cx0 - fw * 1.06, cy0 + fh * 0.62, cx0 - fw * 0.78, cy0 + fh * 0.78);
+    g.moveTo(cx0 - fw * 0.8, cy0 + fh * 0.8);
+    g.quadraticCurveTo(cx0, cy0 + fh * 1.0, cx0 + fw * 0.8, cy0 + fh * 0.8);        // 아래: 살짝만 둥근 바닥
+    g.bezierCurveTo(cx0 + fw * 1.04, cy0 + fh * 0.66, cx0 + fw * 1.1, cy0 + fh * 0.08, cx0 + fw * 1.0, cy0 - fh * 0.36); // 볼록한 옆
+    g.bezierCurveTo(cx0 + fw * 0.86, cy0 - fh * 1.2, cx0 - fw * 0.86, cy0 - fh * 1.2, cx0 - fw * 1.0, cy0 - fh * 0.36); // 넓고 둥근 돔
+    g.bezierCurveTo(cx0 - fw * 1.1, cy0 + fh * 0.08, cx0 - fw * 1.04, cy0 + fh * 0.66, cx0 - fw * 0.8, cy0 + fh * 0.8);
     g.closePath();
   };
   bun();
