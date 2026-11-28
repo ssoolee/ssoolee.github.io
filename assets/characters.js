@@ -86,166 +86,167 @@ export function makePerson(o) {
   return g;
 }
 
-// ---------- 평안이 (ypcs 저장소의 캐릭터 시트를 3D로 옮김) ----------
+// ---------- 평안이 (ypcs.web.app 캐릭터 시트를 3D로 옮김) ----------
 // 바뀌지 않는 네 가지: 말려 올라간 물결 머리 · 오른쪽 머리의 연꽃 · 모서리 없는 둥근 체형 · 몸을 가로지르는 이중 물결
+// 비율은 시트 정면도를 실측한 값이다. 단위 Hb = 몸 바닥에서 물결 머리 꼭대기까지 (발 제외).
+//   몸: 가장 넓은 곳 h≈0.26 (폭 0.85Hb) — 아래가 넓고 둥근 서양배형 물방울
+//   얼굴: h 0.27–0.68, 그 높이 몸폭의 85% · 눈 h 0.48 ±0.16 · 입 h 0.43 · 볼 h 0.40 ±0.21
+//   물결 머리: 지름 ≈ 몸폭의 30%, 중심 h 0.87 · 오른쪽 +0.15, 시계 방향으로 한 바퀴 넘게 말림
+//   팔: h 0.31에서 바깥 아래로 55° · 발: ±0.125, 보이는 높이 0.12 · 물결 띠 h 0.17 / 0.075 · 연꽃 h 0.72 오른쪽 윤곽
 // 그림체에 맞춰 카툰 셰이딩(3단 음영)과 네이비 외곽선으로 그린다.
 const PY = { blue: "#8DD3F0", mint: "#A8DCD2", ivory: "#FCF3E3", pink: "#F5B3C3", navy: "#16344F", teal: "#2C5F5C" };
-// 몸 전체가 하나의 물방울: 아래는 둥글고 위로 갈수록 매끄럽게 뾰족해지며, 끝이 그대로 물결 머리로 이어진다.
-// 물방울 곡선 r = sin t · sin(t/2)^m, y = (1 + cos t) / 2  (m이 작을수록 가장 넓은 곳이 위로 올라간다)
-const BODY_H = 2.95, BODY_W = 1.12, NECK_R = 0.2;
-let TIP_Y = BODY_H;
+const HB = 2.95; // 몸 높이 (물결 머리 꼭대기까지)
+const DEPTH = 1.0; // 옆에서 본 두께 / 정면 폭 (시트 측면도는 정면만큼 통통하다)
+const LEG_UP = 0.36; // 몸 바닥이 땅에서 뜬 높이 (그만큼 발이 보인다)
+// 실측 윤곽 (h, 반지름) — Hb 기준
+const PROFILE = [[0, 0], [0.004, 0.13], [0.015, 0.2], [0.04, 0.26], [0.08, 0.315], [0.13, 0.37], [0.19, 0.405], [0.26, 0.425],
+  [0.33, 0.417], [0.4, 0.4], [0.47, 0.375], [0.54, 0.34], [0.61, 0.297], [0.68, 0.248], [0.75, 0.19], [0.82, 0.125],
+  [0.88, 0.062], [0.915, 0.02], [0.925, 0]];
+// 윗부분이 물결 머리 쪽(+x)으로 살짝 기운다
+const leanAt = (y) => { const h = y / HB; return h <= 0.45 ? 0 : 0.095 * HB * ((h - 0.45) / 0.475) ** 2; };
 
-function dropletProfile() {
-  const m = 0.62, N = 72, raw = [];
-  for (let i = 0; i <= N; i++) {
-    const t = Math.PI - (i / N) * Math.PI; // 바닥 → 끝
-    raw.push([Math.sin(t) * Math.sin(t / 2) ** m, (1 + Math.cos(t)) / 2]);
-  }
-  const maxR = Math.max(...raw.map((q) => q[0]));
-  const pts = [];
-  for (const [r, y] of raw) {
-    const R = (r / maxR) * BODY_W, Y = y * BODY_H;
-    if (pts.length > 4 && Y > BODY_H * 0.6 && R <= NECK_R) { pts.push(new THREE.Vector2(NECK_R, Y)); break; }
-    pts.push(new THREE.Vector2(Math.max(0.001, R), Y));
-  }
-  TIP_Y = pts.at(-1).y;
-  pts.push(new THREE.Vector2(0.001, TIP_Y + 0.01));
-  return pts;
+function bodyProfile() {
+  const curve = new THREE.SplineCurve(PROFILE.map(([h, r]) => new THREE.Vector2(r * HB * 0.94, h * HB)));
+  return curve.getSpacedPoints(110).map((p, i, a) => new THREE.Vector2(i === 0 || i === a.length - 1 ? 0.001 : Math.max(0.001, p.x), p.y));
 }
-// 높이 y에서 몸의 반지름 (팔·연꽃을 몸 표면에 붙일 때 쓴다)
-// 윗부분 기울기: LEAN_Y 위로 올라갈수록 +x(보는 사람 기준 오른쪽)로 휘어 끝이 비스듬히 말린다
-const LEAN_Y = 1.9, LEAN = 0.15; // 아주 살짝만: 끝이 거의 가운데에 있다
-const leanAt = (y) => (y <= LEAN_Y ? 0 : LEAN * ((y - LEAN_Y) / (TIP_Y - LEAN_Y)) ** 2);
-const leanSlope = (y) => (y <= LEAN_Y ? 0 : (2 * LEAN * (y - LEAN_Y)) / (TIP_Y - LEAN_Y) ** 2);
-function leanGeometry(geo) {
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) pos.setX(i, pos.getX(i) + leanAt(pos.getY(i)));
-  geo.computeVertexNormals();
-  return geo;
-}
-function radiusAt(pts, y) {
-  for (let i = 1; i < pts.length; i++) if (pts[i].y >= y) {
-    const f = (y - pts[i - 1].y) / (pts[i].y - pts[i - 1].y || 1);
-    return pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f;
-  }
-  return NECK_R;
+// 높이 y(단위)에서 몸 반지름과 텍스처 v
+function sampler(pts) {
+  const n = pts.length - 1;
+  return (y) => {
+    if (y <= pts[0].y) return { r: pts[1].x, v: 0 };
+    for (let i = 1; i <= n; i++) if (pts[i].y >= y) {
+      const f = (y - pts[i - 1].y) / (pts[i].y - pts[i - 1].y || 1);
+      return { r: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f, v: (i - 1 + f) / n };
+    }
+    return { r: 0.001, v: 1 };
+  };
 }
 
 function pyeonganiTexture(pts) {
-  const W = 1024, H = 512;
+  const W = 2048, H = 1024;
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
   const g = c.getContext("2d");
-  const n = pts.length - 1;
-  const at = (y) => {
-    for (let i = 1; i <= n; i++) if (pts[i].y >= y) {
-      const f = (y - pts[i - 1].y) / (pts[i].y - pts[i - 1].y || 1);
-      return { v: (i - 1 + f) / n, r: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f };
-    }
-    return { v: 1, r: 0.17 };
+  const at = sampler(pts);
+  // 정면에서 보이는 좌표 (x: 가운데로부터 가로 거리, y: 높이) → 캔버스 좌표
+  const P = (x, y) => {
+    const { r, v } = at(y);
+    return [W / 2 + (Math.asin(Math.max(-1, Math.min(1, x / r))) / (2 * Math.PI)) * W, (1 - v) * H];
   };
-  const Y = (y) => (1 - at(y).v) * H;
-  const X = (dx, y) => W / 2 + (dx / (2 * Math.PI * at(y).r)) * W;
-  const dX = (dx, y) => X(dx, y) - W / 2;
+  // (x, y) 둘레를 정면에서 본 비율 그대로 그리도록 국소 좌표계를 건다 (단위 1 = 몸 1단위, y는 위로)
+  const local = (x, y, fn) => {
+    const e = 0.01, [px, py] = P(x, y), [px2] = P(x + e, y), [, py2] = P(x, y + e);
+    g.save();
+    g.setTransform((px2 - px) / e, 0, 0, (py2 - py) / e, px, py);
+    fn();
+    g.restore();
+  };
 
   g.fillStyle = PY.blue;
   g.fillRect(0, 0, W, H);
-  // 위쪽 반짝임 (그림의 하이라이트)
-  g.fillStyle = "rgba(255,255,255,.38)";
-  g.beginPath();
-  g.ellipse(X(-0.36, 2.02), Y(2.02), dX(0.1, 2.02), (Y(1.88) - Y(2.16)) / 2, -0.2, 0, Math.PI * 2);
-  g.fill();
 
-  // 이중 물결: 아랫배 민트 + 흰 물결 두 줄 (정수 주기라 이음매 없음)
-  const wave = (y0, amp, k, ph) => (x) => Y(y0) + Math.sin((x / W) * Math.PI * 2 * k + ph) * amp;
-  const top = wave(0.74, 9, 4, 0.9);
-  g.fillStyle = PY.mint;
+  // 이중 물결: 위 물결 아래로는 민트빛, 흰 물결 두 줄 (둘레에 정수 주기라 이음매 없음)
+  const rowY = (y) => (1 - at(y).v) * H;
+  const wave = (yc, amp, k, ph) => (x) => rowY(yc + Math.sin((x / W) * Math.PI * 2 * k + ph) * amp);
+  const upper = wave(0.255 * HB, 0.034 * HB, 3, 1.2), lower = wave(0.165 * HB, 0.03 * HB, 3, 2.4);
+  g.fillStyle = "#c2eaf4";
   g.beginPath();
   g.moveTo(0, H);
-  for (let x = 0; x <= W; x += 8) g.lineTo(x, top(x));
+  for (let x = 0; x <= W; x += 8) g.lineTo(x, upper(x));
+  g.lineTo(W, H);
+  g.closePath();
+  g.fill();
+  g.fillStyle = "#b4e3e6";
+  g.beginPath();
+  g.moveTo(0, H);
+  for (let x = 0; x <= W; x += 8) g.lineTo(x, lower(x));
   g.lineTo(W, H);
   g.closePath();
   g.fill();
   g.strokeStyle = "#ffffff";
   g.lineCap = "round";
-  for (const [y0, w, ph] of [[0.68, 12, 0.9], [0.42, 11, 2.2]]) {
-    const f = wave(y0, 10, 4, ph);
+  for (const [f, w] of [[upper, 30], [lower, 26]]) {
     g.lineWidth = w;
     g.beginPath();
     for (let x = 0; x <= W; x += 8) (x ? g.lineTo(x, f(x)) : g.moveTo(x, f(x)));
     g.stroke();
   }
 
-  // 얼굴: 크고 둥근 아이보리 (몸 앞면 대부분을 차지)
-  // 원본 시트처럼 얼굴이 몸 앞면을 크게 차지한다 (가로:세로 ≈ 1.5:1, 아래는 물결 바로 위까지)
-  const fy = 1.56;
-  const fw = dX(1.02, fy), fh = (Y(fy - 0.72) - Y(fy + 0.72)) / 2;
-  // 찐빵 모양: 위는 넓고 둥글게 꽉 차고, 아래는 거의 평평. 위로 갈수록 몸이 좁아져 3D에서 오므라지므로 윗모서리를 더 벌린다
-  const cx0 = W / 2, cy0 = Y(fy);
-  // 위쪽만 전체 높이의 15%만큼 더 올린다 (아래 끝은 그대로)
-  const fhUp = cy0 - Y(fy + 0.72 + 1.44 * 0.15);
-  // 눈·입·볼은 얼굴 한가운데보다 살짝 위에 둔다 (위로 늘린 얼굴에 맞춰 올림)
-  const ey = fy + 0.15;
-  const bun = () => {
+  // 왼쪽 위 반짝임
+  local(-0.5, 0.74 * HB, () => {
+    g.rotate(-0.5);
+    g.fillStyle = "rgba(255,255,255,.45)";
     g.beginPath();
-    g.moveTo(cx0 - fw * 0.8, cy0 + fh * 0.8);
-    g.quadraticCurveTo(cx0, cy0 + fh * 1.0, cx0 + fw * 0.8, cy0 + fh * 0.8);        // 아래: 살짝만 둥근 바닥
-    g.bezierCurveTo(cx0 + fw * 1.04, cy0 + fh * 0.66, cx0 + fw * 1.1, cy0 + fh * 0.08, cx0 + fw * 1.0, cy0 - fhUp * 0.36); // 볼록한 옆
-    g.bezierCurveTo(cx0 + fw * 0.86, cy0 - fhUp * 1.2, cx0 - fw * 0.86, cy0 - fhUp * 1.2, cx0 - fw * 1.0, cy0 - fhUp * 0.36); // 넓고 둥근 돔
-    g.bezierCurveTo(cx0 - fw * 1.1, cy0 + fh * 0.08, cx0 - fw * 1.04, cy0 + fh * 0.66, cx0 - fw * 0.8, cy0 + fh * 0.8);
+    g.ellipse(0, 0, 0.09, 0.26, 0, 0, Math.PI * 2);
+    g.fill();
+  });
+
+  // 얼굴: 정면에서 봤을 때 위는 넓은 돔, 아래는 납작한 아이보리 타원 (몸폭의 85%)
+  const FY0 = 0.27 * HB, FY1 = 0.68 * HB, FYC = 0.43 * HB, FW = 0.92;
+  const faceW = (y) => {
+    const top = y >= FYC, t = Math.min(1, Math.abs(y - FYC) / (top ? FY1 - FYC : FYC - FY0)), n = top ? 2.3 : 3.6;
+    return FW * (1 - t ** n) ** (1 / n);
+  };
+  const face = () => {
+    g.beginPath();
+    const N = 80, L = [], R = [];
+    for (let i = 0; i <= N; i++) {
+      const y = FY0 + ((FY1 - FY0) * i) / N, w = faceW(y);
+      R.push(P(w, y));
+      L.push(P(-w, y));
+    }
+    R.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    L.reverse().forEach(([x, y]) => g.lineTo(x, y));
     g.closePath();
   };
-  bun();
+  face();
   g.fillStyle = PY.ivory;
   g.fill();
-  // 말랑하게 부푼 느낌: 아래쪽 가장자리에 아주 옅은 그늘, 위쪽은 밝게
   g.save();
-  bun();
+  face();
   g.clip();
-  const sh = g.createLinearGradient(0, cy0 - fhUp, 0, cy0 + fh);
-  sh.addColorStop(0, 'rgba(255,255,255,.55)');
-  sh.addColorStop(0.45, 'rgba(255,255,255,0)');
-  sh.addColorStop(0.82, 'rgba(232,212,180,0)');
-  sh.addColorStop(1, 'rgba(232,212,180,.55)');
+  const [, fTop] = P(0, FY1), [, fBot] = P(0, FY0);
+  const sh = g.createLinearGradient(0, fTop, 0, fBot);
+  sh.addColorStop(0, "rgba(255,255,255,.5)");
+  sh.addColorStop(0.4, "rgba(255,255,255,0)");
+  sh.addColorStop(0.85, "rgba(232,212,180,0)");
+  sh.addColorStop(1, "rgba(232,212,180,.45)");
   g.fillStyle = sh;
-  g.fillRect(cx0 - fw * 1.2, cy0 - fhUp * 1.2, fw * 2.4, fhUp * 1.2 + fh * 1.1);
+  g.fillRect(0, fTop, W, fBot - fTop);
   g.restore();
-  // 볼터치: 가장자리가 번지는 분홍
-  for (const s of [-1, 1]) {
-    const bx = X(s * 0.58, ey - 0.25), by = Y(ey - 0.25);
-    const grd = g.createRadialGradient(bx, by, 0, bx, by, 36);
-    grd.addColorStop(0, "rgba(245,150,170,.95)");
-    grd.addColorStop(0.6, "rgba(245,170,190,.6)");
+
+  // 볼터치: 눈보다 조금 아래·바깥, 가장자리가 번지는 분홍
+  for (const s of [-1, 1]) local(s * 0.62, 0.4 * HB, () => {
+    g.scale(1, 0.64);
+    const grd = g.createRadialGradient(0, 0, 0, 0, 0, 0.17);
+    grd.addColorStop(0, "rgba(245,160,180,.95)");
+    grd.addColorStop(0.65, "rgba(245,179,195,.75)");
     grd.addColorStop(1, "rgba(245,179,195,0)");
     g.fillStyle = grd;
     g.beginPath();
-    g.ellipse(bx, by, 36, 25, 0, 0, Math.PI * 2);
+    g.arc(0, 0, 0.17, 0, Math.PI * 2);
     g.fill();
-  }
-  // 감은 눈: 굵고 짧은 곡선 + 바깥쪽 작은 속눈썹
+  });
+  // 눈: 기본 표정은 곧고 굵은 막대 (끝이 둥근)
   g.strokeStyle = PY.navy;
   g.lineCap = "round";
-  for (const s of [-1, 1]) {
-    const cx = X(s * 0.38, ey + 0.09), cy = Y(ey + 0.09);
-    g.lineWidth = 13;
+  for (const s of [-1, 1]) local(s * 0.47, 0.48 * HB, () => {
+    g.lineWidth = 0.1;
     g.beginPath();
-    g.moveTo(cx - 23, cy - 2);
-    g.quadraticCurveTo(cx, cy + 9, cx + 23, cy - 2);
+    g.moveTo(-0.15, 0);
+    g.lineTo(0.15, 0);
     g.stroke();
-    g.lineWidth = 7;
-    g.beginPath();
-    g.moveTo(cx + s * 23, cy - 2);
-    g.lineTo(cx + s * 32, cy - 10);
-    g.stroke();
-  }
+  });
   // ω 입
-  g.lineWidth = 8;
-  const mx = W / 2, my = Y(ey - 0.11);
-  g.beginPath();
-  g.arc(mx - 12, my, 12, 0.05 * Math.PI, 0.95 * Math.PI);
-  g.moveTo(mx + 24, my);
-  g.arc(mx + 12, my, 12, 0.05 * Math.PI, 0.95 * Math.PI);
-  g.stroke();
+  local(0, 0.432 * HB, () => {
+    g.lineWidth = 0.05;
+    g.lineJoin = "round";
+    g.beginPath();
+    g.moveTo(-0.17, 0.02);
+    g.quadraticCurveTo(-0.085, -0.1, 0, 0.02);
+    g.quadraticCurveTo(0.085, -0.1, 0.17, 0.02);
+    g.stroke();
+  });
 
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -253,33 +254,48 @@ function pyeonganiTexture(pts) {
   return t;
 }
 
-// 물결 머리: 물방울 끝과 같은 굵기로 시작해 가늘어지며 안쪽으로 말린다
+// 물결 머리: 몸 끝에서 이어져 위로 솟았다가 오른쪽으로 넘어가며 시계 방향으로 한 바퀴 넘게 말린다
+const CURL_C = new THREE.Vector2(0.175 * HB, 0.845 * HB);
 function curlGeometry() {
-  // 꼬리처럼 감기지 않고, 물방울 끝이 바람에 살짝 날린 정도로 짧게 휜다
-  const cx = 0.24, cy = 0.1;
-  const pts = [new THREE.Vector3(0, -0.25, 0), new THREE.Vector3(0, 0.0, 0)];
-  for (let i = 1; i <= 24; i++) {
-    const p = i / 24, th = Math.PI - p * 0.72 * Math.PI, R = 0.24 * (1 - 0.15 * p);
-    pts.push(new THREE.Vector3(cx + R * Math.cos(th), cy + R * Math.sin(th), 0));
+  const pts = [new THREE.Vector3(0.03 * HB, 0.74 * HB, 0), new THREE.Vector3(0.07 * HB, 0.85 * HB, 0)];
+  const A0 = (150 / 180) * Math.PI, SWEEP = (385 / 180) * Math.PI, R0 = 0.15 * HB, R1 = 0.036 * HB;
+  for (let i = 0; i <= 40; i++) {
+    const p = i / 40, th = A0 - p * SWEEP, R = R0 + (R1 - R0) * p ** 0.85;
+    pts.push(new THREE.Vector3(CURL_C.x + R * Math.cos(th), CURL_C.y + R * Math.sin(th), 0));
   }
   const curve = new THREE.CatmullRomCurve3(pts);
-  const TS = 72, RS = 14;
+  const TS = 140, RS = 16;
   const geo = new THREE.TubeGeometry(curve, TS, 1, RS, false);
   const pos = geo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
   for (let i = 0; i <= TS; i++) {
     const t = i / TS;
     curve.getPointAt(t, c);
-    const r = 0.2 * (1 - t) ** 1.1 + 0.03 * t; // 끝으로 갈수록 뾰족하게
+    const r = (0.022 + 0.078 * (1 - t) ** 1.05) * HB; // 몸 끝만큼 굵게 시작해 끝으로 갈수록 가늘게
     for (let j = 0; j <= RS; j++) {
       const k = i * (RS + 1) + j;
-      v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r).add(c);
+      v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r);
+      v.z *= 0.85;
+      v.add(c);
       pos.setXYZ(k, v.x, v.y, v.z);
     }
   }
   geo.computeVertexNormals();
   const end = curve.getPointAt(1);
-  return mergeGeos([geo, new THREE.SphereGeometry(0.03, 10, 8).translate(end.x, end.y, end.z)]);
+  return mergeGeos([geo, new THREE.SphereGeometry(0.012 * HB, 10, 8).translate(end.x, end.y, end.z)]);
 }
+// 연꽃잎: 밑동이 원점, 끝이 뾰족한 잎
+function petalGeometry() {
+  const geo = new THREE.SphereGeometry(1, 14, 10).translate(0, 1, 0);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i), k = 1 - 0.55 * Math.max(0, y - 1);
+    pos.setX(i, pos.getX(i) * k);
+    pos.setZ(i, pos.getZ(i) * k);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function mergeGeos(list) {
   const pos = [], nor = [], idx = [];
   let off = 0;
@@ -310,26 +326,33 @@ function outlineMaterial(thickness) {
 let pyCache = null;
 function pyAssets() {
   if (pyCache) return pyCache;
-  const pts = dropletProfile();
+  const pts = bodyProfile();
   const grad = new THREE.DataTexture(new Uint8Array([150, 150, 150, 255, 215, 215, 215, 255, 255, 255, 255, 255]), 3, 1);
   grad.minFilter = grad.magFilter = THREE.NearestFilter;
   grad.needsUpdate = true;
   const toon = (o) => new THREE.MeshToonMaterial({ gradientMap: grad, ...o });
   const tex = pyeonganiTexture(pts);
+  const bodyGeo = new THREE.LatheGeometry(pts, 64, Math.PI); // 이음매를 뒤로 → 얼굴(u=0.5)이 +z(앞)
+  const pos = bodyGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) { pos.setX(i, pos.getX(i) + leanAt(pos.getY(i))); pos.setZ(i, pos.getZ(i) * DEPTH); }
+  bodyGeo.computeVertexNormals();
   pyCache = {
     pts,
-    bodyGeo: leanGeometry(new THREE.LatheGeometry(pts, 56, Math.PI)), // 이음매를 뒤로 → 얼굴(u=0.5)이 +z(앞)
+    at: sampler(pts),
+    bodyGeo,
     bodyMat: toon({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.18 }),
     blueMat: toon({ color: PY.blue, emissive: PY.blue, emissiveIntensity: 0.18 }),
     pinkMat: toon({ color: PY.pink, emissive: PY.pink, emissiveIntensity: 0.25 }),
     pinkDeep: toon({ color: "#ef9db2", emissive: "#ef9db2", emissiveIntensity: 0.25 }),
     tealMat: toon({ color: PY.teal, emissive: PY.teal, emissiveIntensity: 0.15 }),
     line: outlineMaterial(0.045),
-    lineThin: outlineMaterial(0.025),
+    lineThin: outlineMaterial(0.022),
     curl: curlGeometry(),
-    arm: new THREE.CapsuleGeometry(0.2, 0.26, 6, 14).translate(0, -0.26, 0),
-    foot: new THREE.SphereGeometry(0.27, 16, 12).scale(1, 0.62, 1.2).translate(0, -0.13, 0.06),
-    petal: new THREE.SphereGeometry(1, 12, 8).translate(0, 1, 0), // 밑동이 원점
+    // 지느러미 같은 짧은 팔 (어깨가 원점, 아래로 뻗음)
+    arm: new THREE.CapsuleGeometry(0.2, 0.22, 8, 16).translate(0, -0.26, 0).scale(1, 1, 0.82),
+    // 짧고 굵은 기둥 발 (위가 원점)
+    leg: new THREE.CapsuleGeometry(0.19, 0.3, 8, 16).translate(0, -0.34, 0).scale(1.05, 1, 1.18),
+    petal: petalGeometry(),
   };
   for (const m of [pyCache.bodyMat, pyCache.blueMat, pyCache.pinkMat, pyCache.pinkDeep, pyCache.tealMat]) m.toneMapped = false;
   return pyCache;
@@ -349,50 +372,57 @@ export function makePyeongani() {
   };
 
   const blob = new THREE.Group(); // 걸을 때 출렁이는 물방울 몸
-  blob.position.y = 0.2;
+  blob.position.y = LEG_UP;
   body.add(blob);
   blob.add(part(C.bodyGeo, C.bodyMat));
 
-  const head = new THREE.Group(); // 물결 머리 (흔들림)
-  head.position.set(leanAt(TIP_Y - 0.05), TIP_Y - 0.05, 0);
-  const headBase = -Math.atan(leanSlope(TIP_Y));
-  head.rotation.z = headBase;
+  // 물결 머리: 몸 끝 안쪽에서 시작하므로 그 지점을 축으로 흔든다
+  const head = new THREE.Group();
+  const base = new THREE.Vector3(0.04 * HB, 0.76 * HB, 0);
+  head.position.copy(base);
+  head.rotation.y = 0.45; // 컬 면을 뒤로 돌려 옆에서 봐도 뒤로 말린 갈고리가 보이게
   blob.add(head);
-  head.add(part(C.curl, C.blueMat));
+  const curl = part(C.curl, C.blueMat);
+  curl.position.copy(base).multiplyScalar(-1);
+  head.add(curl);
 
-  // 연꽃: 오른쪽 머리에 고정 (머리가 흔들려도 그대로). 바깥 5장 + 안쪽 3장
+  // 연꽃: 오른쪽 머리 윤곽에 부채꼴로 고정 (머리가 흔들려도 그대로). 바깥 5장 + 안쪽 3장
   const lotus = new THREE.Group();
-  const ly = TIP_Y * 0.74, lr = radiusAt(C.pts, ly);
-  lotus.position.set(lr * 0.88 + leanAt(ly), ly, lr * 0.42);
-  lotus.rotation.set(0.3, 0, -0.85);
-  for (const [cnt, tilt, size, m, off] of [[5, 0.95, 1, C.pinkMat, 0], [3, 0.4, 0.78, C.pinkDeep, 0.6]]) {
+  const ly = 0.64 * HB, lr = C.at(ly).r, phi = 1.25; // 정면에서 오른쪽으로 64° 돈 자리
+  lotus.position.set(lr * Math.sin(phi) + leanAt(ly), ly, lr * Math.cos(phi) * DEPTH);
+  lotus.rotation.order = "YXZ";
+  lotus.rotation.set(0.15, phi * 0.55, -0.8);
+  for (const [cnt, spread, size, m, z] of [[5, 0.62, 1, C.pinkMat, -0.02], [3, 0.5, 0.72, C.pinkDeep, 0.05]]) {
     for (let i = 0; i < cnt; i++) {
+      const a = (i - (cnt - 1) / 2) * spread;
       const pet = part(C.petal, m, C.lineThin);
-      pet.rotation.order = "YXZ";
-      pet.rotation.y = (i / cnt) * Math.PI * 2 + off;
-      pet.rotation.x = tilt;
-      pet.scale.set(0.12 * size, 0.24 * size, 0.07 * size);
+      pet.position.z = z;
+      pet.rotation.z = -a;
+      pet.rotation.x = 0.25 * (1 - Math.abs(a));
+      const s = size * (1 - Math.abs(a) * 0.18);
+      pet.scale.set(0.14 * s, 0.28 * s, 0.08 * s);
       lotus.add(pet);
     }
   }
   blob.add(lotus);
 
-  // 뭉툭한 팔: 몸 옆에 살짝 벌려 붙인다
+  // 팔: 몸 옆 h 0.31에서 바깥 아래로 뻗는다
   const armL = new THREE.Group(), armR = new THREE.Group();
-  const ar = radiusAt(C.pts, 1.05) - 0.04;
-  armL.position.set(-ar, 1.05, 0.08);
-  armR.position.set(ar, 1.05, 0.08);
-  armL.rotation.z = -0.62;
-  armR.rotation.z = 0.62;
+  const ay = 0.31 * HB, ar = C.at(ay).r - 0.12;
+  armL.position.set(-ar, ay, 0.06);
+  armR.position.set(ar, ay, 0.06);
+  armL.rotation.z = -0.88;
+  armR.rotation.z = 0.88;
   for (const a of [armL, armR]) { a.add(part(C.arm, C.blueMat)); blob.add(a); }
 
-  // 짧고 통통한 발
+  // 발: 몸 바닥 아래로 짧게 보이는 기둥 두 개
   const legL = new THREE.Group(), legR = new THREE.Group();
-  legL.position.set(-0.42, 0.24, 0);
-  legR.position.set(0.42, 0.24, 0);
-  for (const l of [legL, legR]) { l.add(part(C.foot, C.tealMat)); body.add(l); }
+  const lx = 0.125 * HB;
+  legL.position.set(-lx, LEG_UP + 0.34, 0);
+  legR.position.set(lx, LEG_UP + 0.34, 0);
+  for (const l of [legL, legR]) { l.add(part(C.leg, C.tealMat)); body.add(l); }
 
-  g.userData.rig = { body, legL, legR, armL, armR, head, blob, headBase, phase: 0, wobble: true };
+  g.userData.rig = { body, legL, legR, armL, armR, head, blob, headBase: 0, phase: 0, wobble: true };
   return g;
 }
 
