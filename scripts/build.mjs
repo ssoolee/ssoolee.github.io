@@ -136,10 +136,34 @@ function row(p) {
 
 const cats = conf.categories.filter((c) => projects.some((p) => p.cat === c.key));
 
+// Board: Xbox 대시보드처럼 크기가 다른 타일. 대표는 2×2, 운영 중지는 1×1, 나머지는 셋에 하나씩 2×1.
+let wideTurn = 0;
+function tile(p) {
+  const g = p.gh;
+  const size = p.featured ? "big" : p.retired ? "small" : ++wideTurn % 3 === 0 ? "wide" : "small";
+  const href = p.url && !p.retired ? p.url : g.html_url;
+  const state = p.retired ? "운영 중지" : p.url ? "Live" : "Code";
+  const meta = [g.language, g.stars ? `★ ${g.stars}` : "", ymd(g.pushed)].filter(Boolean).map(esc).join(" · ");
+  return `
+    <div class="tile t-${size} tc-${esc(p.cat)}${p.retired ? " is-retired" : ""}" data-cat="${esc(p.cat)}">
+      <a class="tile-hit" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(p.title)} ${p.url && !p.retired ? "열기" : "GitHub"}"></a>
+      <span class="tile-num" aria-hidden="true">${p.num}</span>
+      <span class="tile-top"><span class="tile-label">${esc(p.label)}</span><span class="tile-state s-${state === "Live" ? "live" : state === "Code" ? "code" : "off"}">${state}</span></span>
+      <span class="tile-body">
+        <span class="tile-title">${esc(p.title)}</span>
+        ${p.ko ? `<span class="tile-ko">${esc(p.ko)}</span>` : ""}
+        ${size !== "small" ? `<span class="tile-desc">${esc(p.desc || g.description || "")}</span>` : ""}
+        <span class="tile-meta">${meta}</span>
+      </span>
+      <a class="tile-more" href="#${esc(p.repo)}" aria-label="${esc(p.title)} 자세히 보기">자세히</a>
+    </div>`;
+}
+
 // 3D 마을·은하가 읽는 데이터
 const stackTokens = (p) => [...new Set((p.stack || "").split(/[·/]/).map((t) => t.trim().replace(/\s+\d+(\.\d+)*$/, "")).filter(Boolean))];
 const sceneData = {
   owner: OWNER,
+  logo: conf.site.logo,
   categories: cats,
   projects: projects.map((p) => ({
     num: p.num, repo: p.repo, title: p.title, ko: p.ko || "", cat: p.cat, catLabel: catLabel[p.cat] || "기타",
@@ -176,7 +200,7 @@ const html = `<!doctype html>
   <div class="nav-clock">${esc(s.clockLabel)} <b id="clock">--:--:--</b><span class="nav-stars"> · 공개 저장소 <b>${projects.length}</b></span></div>
   <div class="nav-spacer"></div>
   <div class="nav-links">
-    <a href="#tour">Tour</a><a href="#work">Work</a><a href="#galaxy">Galaxy</a><a href="#stack" class="nav-opt">Stack</a>
+    <a href="#tour">Tour</a><a href="#board" class="nav-opt2">Board</a><a href="#work">Work</a><a href="#galaxy">Galaxy</a><a href="#stack" class="nav-opt">Stack</a>
     <a href="https://github.com/${OWNER}" target="_blank" rel="noopener">GitHub ↗</a>
   </div>
 </div></nav>
@@ -219,9 +243,24 @@ const html = `<!doctype html>
 
 <main>
 
+<section class="board" id="board" aria-label="전체 저장소 한눈에 보기">
+  <div class="board-head">
+    <h2 class="sec-title"><span>01</span>Board</h2>
+    <p>공개 저장소 ${projects.length}개를 한 화면에 모았습니다. 타일을 누르면 바로 열리고, ‘자세히’는 아래 목록의 설명으로 갑니다.</p>
+  </div>
+  <div class="board-stage">
+    <div class="board-pivot" role="group" aria-label="분류">
+      <button class="on" data-bfilter="all">전체 <i>${projects.length}</i></button>
+      ${cats.map((c) => `<button data-bfilter="${c.key}"><b class="c-${c.key}"></b>${esc(c.label)} <i>${projects.filter((p) => p.cat === c.key).length}</i></button>`).join("\n      ")}
+    </div>
+    <div class="tiles">${projects.map(tile).join("")}
+    </div>
+  </div>
+</section>
+
 <section class="work" id="work" aria-label="프로젝트 목록">
   <div class="work-head">
-    <h2 class="sec-title"><span>01</span>Work</h2>
+    <h2 class="sec-title"><span>02</span>Work</h2>
     <div class="filters" role="group" aria-label="분류">
       <button class="on" data-filter="all">전체 <i>${projects.length}</i></button>
       ${cats.map((c) => `<button data-filter="${c.key}">${esc(c.label)} <i>${projects.filter((p) => p.cat === c.key).length}</i></button>`).join("\n      ")}
@@ -234,7 +273,7 @@ const html = `<!doctype html>
 
 <section class="galaxy" id="galaxy">
   <div class="galaxy-head">
-    <h2 class="sec-title"><span>02</span>Galaxy</h2>
+    <h2 class="sec-title"><span>03</span>Galaxy</h2>
     <p>분류마다 나선팔이 하나씩 있습니다. 행성 크기는 코드 양이고, 같은 기술을 쓰는 프로젝트끼리 선으로 이었습니다.</p>
   </div>
   <div class="galaxy-stage">
@@ -249,7 +288,7 @@ const html = `<!doctype html>
 </section>
 
 <section class="stack" id="stack">
-  <h2 class="sec-title"><span>03</span>Stack</h2>
+  <h2 class="sec-title"><span>04</span>Stack</h2>
   <div class="stack-grid">
     <div class="stack-group">
       <h3>Languages <small>GitHub 코드 비율</small></h3>
@@ -266,7 +305,7 @@ const html = `<!doctype html>
 </section>
 
 <section class="about" id="about">
-  <h2 class="sec-title"><span>04</span>About</h2>
+  <h2 class="sec-title"><span>05</span>About</h2>
   <p class="about-text">${esc(s.about)}</p>
   <dl class="stats">
     <div><dt>프로젝트</dt><dd>${projects.length}</dd></div>

@@ -60,6 +60,19 @@
     rows.forEach((r) => (r.hidden = f !== "all" && r.dataset.cat !== f));
   }));
 
+  // Board 분류: 다른 분류 타일은 흐리게 (배치는 그대로)
+  const bbtns = [...document.querySelectorAll("[data-bfilter]")];
+  const tiles = [...document.querySelectorAll(".tile")];
+  bbtns.forEach((b) => b.addEventListener("click", () => {
+    bbtns.forEach((x) => x.classList.toggle("on", x === b));
+    const f = b.dataset.bfilter;
+    tiles.forEach((t) => {
+      const dim = f !== "all" && t.dataset.cat !== f;
+      t.classList.toggle("is-dim", dim);
+      t.querySelectorAll("a").forEach((l) => (dim ? l.setAttribute("tabindex", "-1") : l.removeAttribute("tabindex")));
+    });
+  }));
+
   // 마을 투어·은하에서 부르는 함수: 필터를 풀고 그 행을 열어 스크롤
   const openProject = (repo, scroll = true) => {
     const row = document.getElementById(repo);

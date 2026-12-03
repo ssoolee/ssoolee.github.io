@@ -1,11 +1,14 @@
-// 양평 마을 투어: 두 강이 만나는 마을에 프로젝트마다 건물을 하나씩 세우고, 스크롤에 따라 카메라가 차례로 들른다.
+// 양평 마을 투어: 정문으로 들어가 타원형 순환 도로를 한 바퀴 돌며 프로젝트 집을 차례로 들른다.
+// 정문 옆에는 서비스 목록이 흐르는 네온 전광판, 타원 안쪽엔 두물머리 호수, 마을엔 사람과 동물 친구들이 돌아다닌다.
 import * as THREE from "three";
 import { DATA, catColor, reduceMotion, darkQuery, hasWebGL, rng, badgeTexture, whenVisible } from "./scene-common.js";
-import { makePerson, makePyeongani, makeRing, animatePerson } from "./characters.js";
+import { makePerson, makePyeongani, makeRing, animatePerson, makeAnimal, animateAnimal } from "./characters.js";
 
 const tour = document.getElementById("tour");
 const canvas = document.getElementById("tour-canvas");
 const P = DATA.projects;
+const FONT = '"Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+
 
 if (!tour || !canvas || !P.length || !hasWebGL()) {
   document.documentElement.classList.add("no-gl");
@@ -43,17 +46,17 @@ function init() {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color();
-  scene.fog = new THREE.Fog(0xffffff, 110, 300);
+  scene.fog = new THREE.Fog(0xffffff, 120, 320);
   const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 700);
 
   const hemi = new THREE.HemisphereLight();
   scene.add(hemi);
   const sun = new THREE.DirectionalLight();
   sun.position.set(70, 95, 45);
-  sun.target.position.set(10, 0, 0);
+  sun.target.position.set(0, 0, 0);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 90, bottom: -90, near: 10, far: 300 });
+  Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 100, bottom: -100, near: 10, far: 300 });
   sun.shadow.bias = -0.0006;
   scene.add(sun, sun.target);
 
@@ -61,7 +64,7 @@ function init() {
   const mats = {
     ground: M("#b9c98f"), bank: M("#d9cfae"), road: M("#d8c8a0"), hill: M("#93ad7c"), mount: M("#a9bfa9"),
     pine: M("#5d8c55"), round: M("#7aa35e"), trunk: M("#7a5a40"), cloud: M("#ffffff", { roughness: 1 }),
-    water: new THREE.MeshStandardMaterial({ color: "#5f9fc0", roughness: 0.3, metalness: 0.05, side: THREE.DoubleSide }),
+    water: new THREE.MeshStandardMaterial({ color: "#5f9fc0", roughness: 0.3, metalness: 0.05 }),
     win: new THREE.MeshStandardMaterial({ color: "#40505f", emissive: "#ffc46b", emissiveIntensity: 0, roughness: 0.4 }),
     winOff: M("#5b5d60"), door: M("#6b4f3a"), post: M("#4d4a45"),
     bulb: new THREE.MeshStandardMaterial({ color: "#efe6cf", emissive: "#ffd48a", emissiveIntensity: 0 }),
@@ -69,29 +72,25 @@ function init() {
   };
   const shade = (o, cast = true) => { o.castShadow = cast; o.receiveShadow = true; return o; };
 
-  // ---------- 땅과 강 (두물머리) ----------
-  const riverZ = (x) => 7 * Math.sin(x / 22) + 3 * Math.sin(x / 9 + 1);
-  const CONF_X = -72;
-  const mainPts = [];
-  for (let x = -170; x <= 190; x += 2) mainPts.push(new THREE.Vector2(x, riverZ(x)));
-  const tribPts = [];
-  for (let i = 0; i <= 50; i++) {
-    const t = i / 50;
-    tribPts.push(new THREE.Vector2(CONF_X - 46 * (1 - t) + 9 * Math.sin(t * 6) * (1 - t), -170 * (1 - t) + riverZ(CONF_X) * t));
-  }
+  // ---------- 배치 기준: 타원 순환 도로 ----------
+  const A = 80, B = 50, ROAD_W = 3.2;
+  const LAKE_A = 42, LAKE_B = 24;
+  const ell = (x, z, a, b) => Math.hypot(x / a, z / b); // 1이면 타원 위
+  const roadDist = (x, z) => { const e = ell(x, z, A, B) || 1e-6; return Math.abs(e - 1) * Math.hypot(x, z) / e; };
+  const loopPt = (t) => new THREE.Vector2(A * Math.cos(t), B * Math.sin(t));
+  const normalAt = (t) => { const nx = Math.cos(t) / A, nz = Math.sin(t) / B, l = Math.hypot(nx, nz); return new THREE.Vector2(nx / l, nz / l); };
+  const LOOP_SEG = 256;
+  const roadPts = [];
+  for (let i = 0; i <= LOOP_SEG; i++) roadPts.push(loopPt((i / LOOP_SEG) * Math.PI * 2));
 
-  function offsetPts(pts, d) {
-    return pts.map((p, i) => {
-      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
-      const tx = b.x - a.x, tz = b.y - a.y, l = Math.hypot(tx, tz) || 1;
-      return new THREE.Vector2(p.x - (tz / l) * d, p.y + (tx / l) * d);
-    });
-  }
   function ribbon(pts, w, y, uScale = 16) {
     const pos = [], uv = [], idx = [];
     let len = 0;
+    const closed = pts.length > 2 && pts[0].distanceTo(pts[pts.length - 1]) < 1e-6;
     pts.forEach((p, i) => {
-      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      let a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      if (closed && i === 0) a = pts[pts.length - 2];
+      if (closed && i === pts.length - 1) b = pts[1];
       const tx = b.x - a.x, tz = b.y - a.y, l = Math.hypot(tx, tz) || 1;
       const nx = -tz / l, nz = tx / l;
       if (i) len += p.distanceTo(pts[i - 1]);
@@ -106,12 +105,32 @@ function init() {
     g.computeVertexNormals();
     return g;
   }
+  const ellipseGeo = (a, b) => {
+    const sh = new THREE.Shape();
+    sh.absellipse(0, 0, a, b, 0, Math.PI * 2, false, 0);
+    const g = new THREE.ShapeGeometry(sh, 72);
+    g.rotateX(-Math.PI / 2);
+    return g;
+  };
 
   const ground = shade(new THREE.Mesh(new THREE.PlaneGeometry(600, 480), mats.ground), false);
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 
-  // 물결 텍스처
+  // 순환 도로 + 정문 진입로
+  const GATE_Z = 58;
+  scene.add(shade(new THREE.Mesh(ribbon(roadPts, ROAD_W, 0.035), mats.road), false));
+  scene.add(shade(new THREE.Mesh(ribbon([new THREE.Vector2(0, B), new THREE.Vector2(0, 100)], ROAD_W, 0.036), mats.road), false));
+  // 정문 앞 작은 광장
+  {
+    const plaza = shade(new THREE.Mesh(new THREE.CircleGeometry(7, 28), mats.road), false);
+    plaza.rotation.x = -Math.PI / 2;
+    plaza.scale.set(1.5, 1, 1);
+    plaza.position.set(4, 0.037, GATE_Z + 4.5);
+    scene.add(plaza);
+  }
+
+  // ---------- 호수 (두물머리) ----------
   const wc = document.createElement("canvas");
   wc.width = 256; wc.height = 64;
   const wg = wc.getContext("2d");
@@ -128,58 +147,35 @@ function init() {
   const waterTex = new THREE.CanvasTexture(wc);
   waterTex.wrapS = waterTex.wrapT = THREE.RepeatWrapping;
   waterTex.colorSpace = THREE.SRGBColorSpace;
-  const tribTex = waterTex.clone();
-  tribTex.needsUpdate = true;
-  const waterMain = mats.water;
-  waterMain.map = waterTex;
-  const waterTrib = waterMain.clone();
-  waterTrib.map = tribTex;
-
-  scene.add(shade(new THREE.Mesh(ribbon(mainPts, 13, 0.02), mats.bank), false));
-  scene.add(shade(new THREE.Mesh(ribbon(tribPts, 11, 0.025), mats.bank), false));
-  scene.add(shade(new THREE.Mesh(ribbon(mainPts, 8, 0.06), waterMain), false));
-  scene.add(shade(new THREE.Mesh(ribbon(tribPts, 6.5, 0.05), waterTrib), false));
-
-  // 강변길
-  const southRoad = offsetPts(mainPts, 7.6);
-  const northRoad = offsetPts(mainPts, -7.6).filter((p) => p.x > CONF_X + 7);
-  scene.add(shade(new THREE.Mesh(ribbon(southRoad, 2.2, 0.035), mats.road), false));
-  scene.add(shade(new THREE.Mesh(ribbon(northRoad, 2.2, 0.035), mats.road), false));
-
-  // 다리
-  const BRIDGES = [-28, 22, 70, 120];
-  for (const bx of BRIDGES) {
-    const dz = (riverZ(bx + 0.5) - riverZ(bx - 0.5));
-    const b = new THREE.Group();
-    b.add(shade(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.4, 15), M("#b9ad98"))));
-    for (const s of [-1, 1]) {
-      const rail = shade(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.6, 15), M("#8f8373")));
-      rail.position.set(s * 1.2, 0.5, 0);
-      b.add(rail);
-    }
-    b.position.set(bx, 0.7, riverZ(bx));
-    b.rotation.y = -Math.atan(dz);
-    scene.add(b);
-  }
+  waterTex.repeat.set(1 / 18, 1 / 9);
+  const water = mats.water;
+  water.map = waterTex;
+  scene.add(shade(new THREE.Mesh(ellipseGeo(LAKE_A + 4, LAKE_B + 4), mats.bank), false).translateY(0.02));
+  scene.add(shade(new THREE.Mesh(ellipseGeo(LAKE_A, LAKE_B), water), false).translateY(0.06));
 
   // 언덕과 먼 산
   const hillGeo = new THREE.IcosahedronGeometry(1, 1);
-  for (let i = 0; i < 26; i++) {
-    const north = i % 2 === 0, far = i >= 14;
-    const r = far ? 34 + rand() * 30 : 16 + rand() * 20;
+  for (let i = 0; i < 30; i++) {
+    const far = i >= 14;
+    const r = far ? 34 + rand() * 30 : 16 + rand() * 18;
+    const th = rand() * Math.PI * 2;
+    const rr = (far ? 1.95 : 1.42) + rand() * 0.25;
+    const x = Math.cos(th) * 118 * rr, z = Math.sin(th) * 82 * rr;
+    if (!far && z > 60 && Math.abs(x) < 70) continue; // 정문 앞 시야는 비움
     const h = shade(new THREE.Mesh(hillGeo, far ? mats.mount : mats.hill), !far);
     h.scale.set(r * (1.3 + rand() * 0.6), r * (far ? 0.6 : 0.45), r);
-    h.position.set(-180 + rand() * 380, -r * 0.18, (north ? -1 : 1) * ((far ? 195 : 95) + rand() * 30));
+    h.position.set(x, -r * 0.18, z);
     h.rotation.y = rand() * 6;
     scene.add(h);
   }
 
   // ---------- 건물 ----------
-  const X0 = -50, X1 = 95;
+  // 정문(t = π/2)은 비워 두고, 01번은 정문 오른쪽에서 시작해 한 바퀴 돌아 마지막 번호가 정문 왼쪽에 온다.
+  const SET = 11;
   const spots = P.map((p, i) => {
-    const x = X0 + (X1 - X0) * (N === 1 ? 0.5 : i / (N - 1));
-    const s = i % 2 ? 1 : -1;
-    return { x, z: riverZ(x) + s * (13.5 + (i % 3) * 1.6), s };
+    const t = Math.PI / 2 - (Math.PI * 2 * (i + 1)) / (N + 1);
+    const c = loopPt(t), n = normalAt(t);
+    return { t, n, x: c.x + n.x * SET, z: c.y + n.y * SET, rx: c.x, rz: c.y };
   });
 
   const winGeo = new THREE.PlaneGeometry(0.7, 0.85);
@@ -256,15 +252,14 @@ function init() {
     const p = P[i];
     const { g, top, front } = makeBuilding(p);
     g.position.set(sp.x, 0, sp.z);
-    g.rotation.y = (sp.s > 0 ? Math.PI : 0) + (rand() - 0.5) * 0.25;
+    g.rotation.y = Math.atan2(-sp.n.x, -sp.n.y) + (rand() - 0.5) * 0.2; // 문(+z)이 도로 쪽을 본다
     scene.add(g);
-    // 문 앞에서 강변길까지 오솔길
-    const len = Math.abs(sp.z - riverZ(sp.x)) - 7.6 - front;
+    // 문 앞에서 도로까지 오솔길
+    const len = SET - front - ROAD_W / 2;
     if (len > 0.5) {
-      const path = shade(new THREE.Mesh(new THREE.PlaneGeometry(1.2, len), mats.road), false);
-      path.rotation.x = -Math.PI / 2;
-      path.position.set(sp.x, 0.03, sp.z - sp.s * (front + len / 2));
-      scene.add(path);
+      const a = new THREE.Vector2(sp.rx + sp.n.x * (ROAD_W / 2 - 0.2), sp.rz + sp.n.y * (ROAD_W / 2 - 0.2));
+      const b = new THREE.Vector2(sp.x - sp.n.x * front, sp.z - sp.n.y * front);
+      scene.add(shade(new THREE.Mesh(ribbon([a, b], 1.2, 0.03), mats.road), false));
     }
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(THREE, p.num, p.retired ? "#8d877b" : catColor(p.cat)), transparent: true }));
     sprite.position.set(sp.x, top + 1.9, sp.z);
@@ -274,21 +269,15 @@ function init() {
     sprites.push(sprite);
     tops.push(top);
   });
-  // 웹폰트가 늦게 오면 번호 배지를 다시 그림
-  document.fonts?.ready.then(() => sprites.forEach((s, i) => {
-    s.material.map.dispose();
-    s.material.map = badgeTexture(THREE, P[i].num, P[i].retired ? "#8d877b" : catColor(P[i].cat));
-  }));
 
   // 지금 들른 건물 위 표지
   const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), mats.marker);
   marker.scale.y = 1.5;
   scene.add(marker);
 
-  // 두물머리 느티나무
-  const TREE_X = CONF_X + 7, TREE_Z = riverZ(CONF_X + 7) - 10;
+  // 두물머리 느티나무 (호숫가 북서쪽)
+  const TREE_X = -36, TREE_Z = -21;
   {
-    const tx = TREE_X, tz = TREE_Z;
     const t = new THREE.Group();
     const trunk = shade(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.1, 5, 7), mats.trunk));
     trunk.position.y = 2.5;
@@ -298,20 +287,177 @@ function init() {
       f.position.set(x, y, z);
       t.add(f);
     }
-    t.position.set(tx, 0, tz);
+    t.position.set(TREE_X, 0, TREE_Z);
     scene.add(t);
   }
 
+  // ---------- 정문 (일주문) ----------
+  const GATE_HALF = 3.4;
+  const canvasTex = (w, h, draw) => {
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    draw(c.getContext("2d"), w, h);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  };
+  const LOGO = DATA.logo || `${DATA.owner || ""} 작업실`;
+  const drawPlaque = (g, w, h) => {
+    g.fillStyle = "#2b221d"; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#c9a35a"; g.lineWidth = 10; g.strokeRect(8, 8, w - 16, h - 16);
+    g.fillStyle = "#f3d58e";
+    g.font = `800 ${Math.round(h * 0.46)}px ${FONT}`;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(LOGO, w / 2, h / 2 + 4, w - 60);
+  };
+  const plaqueMat = new THREE.MeshStandardMaterial({ map: canvasTex(512, 140, drawPlaque), roughness: 0.6 });
+  {
+    const gate = new THREE.Group();
+    const red = M("#9e3b2c"), green = M("#3f7a64"), stone = M("#bdb4a2"), tile = M("#3c4049");
+    for (const s of [-1, 1]) {
+      gate.add(shade(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 6, 10), red)).translateX(s * GATE_HALF).translateY(3));
+      gate.add(shade(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.5, 10), stone)).translateX(s * GATE_HALF).translateY(0.25));
+    }
+    gate.add(shade(new THREE.Mesh(new THREE.BoxGeometry(GATE_HALF * 2 + 1.6, 0.5, 0.7), green)).translateY(5.7));
+    gate.add(shade(new THREE.Mesh(new THREE.BoxGeometry(GATE_HALF * 2 + 0.6, 0.35, 0.55), red)).translateY(4.35));
+    const roof = shade(new THREE.Mesh(new THREE.ConeGeometry(4.2, 1.8, 4).rotateY(Math.PI / 4), tile));
+    roof.scale.set(1.55, 1, 0.5);
+    roof.position.y = 6.85;
+    gate.add(roof);
+    gate.add(shade(new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.32, 0.4), tile)).translateY(7.7));
+    for (const s of [1, -1]) {
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.93), plaqueMat);
+      pl.position.set(0, 5.02, s * 0.37);
+      if (s < 0) pl.rotation.y = Math.PI;
+      gate.add(pl);
+    }
+    gate.position.set(0, 0, GATE_Z);
+    scene.add(gate);
+  }
+
+  // ---------- 네온 전광판 ----------
+  const BOARD = { x: 12.5, z: GATE_Z + 2.5, rot: -0.28, w: 12, h: 2.6, y: 4.4 };
+  const boardCos = Math.cos(BOARD.rot), boardSin = Math.sin(BOARD.rot);
+  const boardPosts = [-1, 1].map((s) => [BOARD.x + s * (BOARD.w / 2 - 0.6) * boardCos, BOARD.z - s * (BOARD.w / 2 - 0.6) * boardSin]);
+  const NEON_LIVE = "#6dff9a", NEON_OFF = "#8c8a96", NEON_SEP = "#ff5fd2";
+  const neonColor = (p) => (p.retired ? NEON_OFF : { welfare: "#ff8a6b", yp: "#58f0b0", tool: "#ffd25a", etc: "#b9a2ff" }[p.cat] || "#7fe3ff");
+  const marqueeSegs = () => {
+    const segs = [{ t: `  ★ ${LOGO} · 프로젝트 ${N}개  `, c: "#7fe3ff" }];
+    for (const p of P) {
+      segs.push({ t: `✦  `, c: NEON_SEP }, { t: `${p.num} `, c: neonColor(p) }, { t: p.title, c: "#ffffff", glow: neonColor(p) });
+      if (p.ko) segs.push({ t: `  ${p.ko}`, c: "#ffe7ad" });
+      segs.push(p.retired ? { t: "  ○ 쉬는 중", c: NEON_OFF } : p.url ? { t: "  ● LIVE", c: NEON_LIVE } : { t: "  ◇ CODE", c: "#9fd8ff" }, { t: "    ", c: "#fff" });
+    }
+    return segs;
+  };
+  const marqueeCanvas = document.createElement("canvas");
+  const marqueeTex = new THREE.CanvasTexture(marqueeCanvas);
+  marqueeTex.colorSpace = THREE.SRGBColorSpace;
+  marqueeTex.wrapS = THREE.RepeatWrapping;
+  marqueeTex.anisotropy = 4;
+  function drawMarquee() {
+    const segs = marqueeSegs();
+    const g = marqueeCanvas.getContext("2d");
+    let fs = 68;
+    g.font = `700 ${fs}px ${FONT}`;
+    let total = segs.reduce((s, x) => s + g.measureText(x.t).width, 0);
+    const scale = Math.min(1, 8000 / total);
+    fs = Math.floor(fs * scale);
+    const H = Math.round(128 * scale);
+    g.font = `700 ${fs}px ${FONT}`;
+    total = Math.ceil(segs.reduce((s, x) => s + g.measureText(x.t).width, 0));
+    marqueeCanvas.width = total; marqueeCanvas.height = H;
+    g.fillStyle = "#07060c"; g.fillRect(0, 0, total, H);
+    g.font = `700 ${fs}px ${FONT}`;
+    g.textBaseline = "middle";
+    let x = 0;
+    for (const s of segs) {
+      g.shadowColor = s.glow || s.c;
+      g.shadowBlur = H * 0.16;
+      g.fillStyle = s.c;
+      g.fillText(s.t, x, H / 2 + 2);
+      g.shadowBlur = H * 0.05;
+      g.fillText(s.t, x, H / 2 + 2);
+      x += g.measureText(s.t).width;
+    }
+    // LED 알갱이 느낌
+    g.shadowBlur = 0;
+    g.fillStyle = "rgba(0,0,0,.38)";
+    const step = Math.max(3, Math.round(H / 32));
+    for (let yy = 0; yy < H; yy += step) g.fillRect(0, yy, total, 1);
+    for (let xx = 0; xx < total; xx += step) g.fillRect(xx, 0, 1, H);
+    marqueeTex.repeat.x = (BOARD.w / BOARD.h) / (total / H);
+    marqueeTex.needsUpdate = true;
+  }
+  drawMarquee();
+  const neonBulbs = [new THREE.MeshBasicMaterial({ color: "#ffe28a" }), new THREE.MeshBasicMaterial({ color: "#5a4a2a" })];
+  const headerTex = canvasTex(512, 96, (g, w, h) => {
+    g.font = `800 ${h * 0.58}px ${FONT}`;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.shadowColor = "#ff4fd8"; g.shadowBlur = 22; g.fillStyle = "#ffd1f4";
+    g.fillText("NOW SERVING", w / 2, h / 2);
+    g.shadowBlur = 8; g.fillText("NOW SERVING", w / 2, h / 2);
+  });
+  const headerMat = new THREE.MeshBasicMaterial({ map: headerTex, transparent: true, toneMapped: false, depthWrite: false });
+  const boardLight = new THREE.PointLight("#ff7ad9", 0, 26, 1.6);
+  {
+    const bd = new THREE.Group();
+    const frameM = M("#1d1b24", { roughness: 0.5, metalness: 0.3 });
+    for (const s of [-1, 1]) bd.add(shade(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, BOARD.y, 8), mats.post)).translateX(s * (BOARD.w / 2 - 0.6)).translateY(BOARD.y / 2));
+    bd.add(shade(new THREE.Mesh(new THREE.BoxGeometry(BOARD.w + 0.9, BOARD.h + 0.9, 0.5), frameM)).translateY(BOARD.y + BOARD.h / 2 - 0.2));
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(BOARD.w, BOARD.h), new THREE.MeshBasicMaterial({ map: marqueeTex, toneMapped: false }));
+    screen.position.set(0, BOARD.y + BOARD.h / 2 - 0.2, 0.26);
+    bd.add(screen);
+    // 둘레 전구 (번갈아 켜짐)
+    const bulbGeo = new THREE.SphereGeometry(0.12, 8, 6);
+    const W2 = BOARD.w / 2 + 0.3, H2 = BOARD.h / 2 + 0.3, cy = BOARD.y + BOARD.h / 2 - 0.2;
+    const per = [];
+    for (let i = 0; i <= 22; i++) per.push([-W2 + (2 * W2 * i) / 22, cy + H2], [-W2 + (2 * W2 * i) / 22, cy - H2]);
+    for (let i = 1; i < 6; i++) per.push([-W2, cy - H2 + (2 * H2 * i) / 6], [W2, cy - H2 + (2 * H2 * i) / 6]);
+    const bulbs = [[], []];
+    per.forEach(([x, y], i) => bulbs[i % 2].push([x, y]));
+    bulbs.forEach((list, j) => {
+      const m = new THREE.InstancedMesh(bulbGeo, neonBulbs[j], list.length);
+      const o = new THREE.Object3D();
+      list.forEach(([x, y], i) => { o.position.set(x, y, 0.28); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
+      bd.add(m);
+    });
+    const header = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.98), headerMat);
+    header.position.set(0, cy + H2 + 0.85, 0.05);
+    bd.add(header);
+    boardLight.position.set(0, cy, 3);
+    bd.add(boardLight);
+    bd.position.set(BOARD.x, 0, BOARD.z);
+    bd.rotation.y = BOARD.rot;
+    scene.add(bd);
+  }
+  // 웹폰트가 늦게 오면 글자 텍스처를 다시 그림
+  document.fonts?.ready.then(() => {
+    sprites.forEach((s, i) => {
+      s.material.map.dispose();
+      s.material.map = badgeTexture(THREE, P[i].num, P[i].retired ? "#8d877b" : catColor(P[i].cat));
+    });
+    drawMarquee();
+    const pc = plaqueMat.map.image;
+    drawPlaque(pc.getContext("2d"), pc.width, pc.height);
+    plaqueMat.map.needsUpdate = true;
+  });
+
   // ---------- 나무 ----------
-  const nearTrib = (x, z, d) => tribPts.some((p) => (p.x - x) ** 2 + (p.y - z) ** 2 < d * d);
   const nearSpot = (x, z, d) => spots.some((s) => (s.x - x) ** 2 + (s.z - z) ** 2 < d * d);
+  const nearGate = (x, z, m = 0) => x > -9 - m && x < 22 + m && z > GATE_Z - 10 - m && z < GATE_Z + 14 + m;
   const treeSpots = [];
-  for (let tries = 0; treeSpots.length < 420 && tries < 8000; tries++) {
-    const x = -150 + rand() * 320, z = -120 + rand() * 230;
-    const dr = Math.abs(z - riverZ(x));
-    if (dr < 10 || nearTrib(x, z, 7.5) || nearSpot(x, z, 6.5)) continue;
-    if (Math.abs(x - (CONF_X + 7)) < 7 && Math.abs(z - (riverZ(CONF_X + 7) - 10)) < 7) continue;
-    if (dr < 24 && rand() < 0.55) continue; // 강가 쪽은 성기게
+  for (let tries = 0; treeSpots.length < 440 && tries < 9000; tries++) {
+    const x = -160 + rand() * 320, z = -125 + rand() * 245;
+    const dr = roadDist(x, z);
+    if (dr < 4.5 || ell(x, z, LAKE_A + 7, LAKE_B + 7) < 1 || nearSpot(x, z, 7) || nearGate(x, z, 3)) continue;
+    if (Math.abs(x) < 6 && z > GATE_Z) continue; // 진입로
+    if ((x - TREE_X) ** 2 + (z - TREE_Z) ** 2 < 49) continue;
+    const inside = ell(x, z, A, B) < 1;
+    if ((inside || dr < 22) && rand() < 0.6) continue; // 마을 안쪽은 성기게
+    if (!inside && z > GATE_Z && Math.abs(x) < 34) continue; // 정문 앞 시야는 비움
+    if (!inside && z > GATE_Z && Math.abs(x) < 60 && rand() < 0.7) continue;
     treeSpots.push([x, z, 0.75 + rand() * 0.7, rand() < 0.55]);
   }
   const pineGeo = new THREE.ConeGeometry(1.3, 3.4, 7).translate(0, 2.9, 0);
@@ -341,14 +487,15 @@ function init() {
     treeGrid.get(key).push([x, z, 0.45 * sc + 0.35]);
   }
 
-  // 가로등
+  // 가로등: 순환 도로 바깥 가장자리
   const lamps = [];
-  for (const [road, d] of [[southRoad, 1.6], [northRoad, -1.6]])
-    for (let i = 0; i < road.length; i += 7) {
-      const p = road[i];
-      if (p.x < -110 || p.x > 150) continue;
-      lamps.push([p.x, p.y + (d > 0 ? 1.4 : -1.4)]);
-    }
+  for (let i = 0; i < LOOP_SEG; i += 8) {
+    const t = (i / LOOP_SEG) * Math.PI * 2, c = loopPt(t), n = normalAt(t);
+    const x = c.x + n.x * (ROAD_W / 2 + 0.9), z = c.y + n.y * (ROAD_W / 2 + 0.9);
+    if (Math.abs(x) < 6 && z > 0) continue;
+    if (spots.some((sp) => (sp.rx - c.x) ** 2 + (sp.rz - c.y) ** 2 < 16)) continue; // 오솔길 입구는 비움
+    lamps.push([x, z]);
+  }
   const postGeo = new THREE.CylinderGeometry(0.08, 0.1, 2.8, 5).translate(0, 1.4, 0);
   const bulbGeo = new THREE.SphereGeometry(0.28, 8, 6).translate(0, 2.95, 0);
   inst(postGeo, mats.post, lamps.map(([x, z]) => [x, z, 1]));
@@ -357,6 +504,38 @@ function init() {
     const o = new THREE.Object3D();
     lamps.forEach(([x, z], i) => { o.position.set(x, 0, z); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
     scene.add(m);
+  }
+
+  // ---------- 걷기 충돌 ----------
+  function blocked(x, z) {
+    if (ell(x, z, 115, 85) > 1) return true;
+    if (ell(x, z, LAKE_A - 1, LAKE_B - 1) < 1) return true;
+    for (let i = 0; i < N; i++) {
+      const sp = spots[i], r = P[i].cat === "yp" ? 4.3 : P[i].cat === "tool" ? 3.7 : 3.3;
+      if ((sp.x - x) ** 2 + (sp.z - z) ** 2 < r * r) return true;
+    }
+    if ((x - TREE_X) ** 2 + (z - TREE_Z) ** 2 < 2.4 ** 2) return true;
+    for (const s of [-1, 1]) if ((x - s * GATE_HALF) ** 2 + (z - GATE_Z) ** 2 < 0.95 ** 2) return true;
+    for (const [bx, bz] of boardPosts) if ((x - bx) ** 2 + (z - bz) ** 2 < 0.6 ** 2) return true;
+    const gx = Math.floor(x / 4), gz = Math.floor(z / 4);
+    for (let a = -1; a <= 1; a++)
+      for (let b = -1; b <= 1; b++)
+        for (const [tx, tz, r] of treeGrid.get(`${gx + a},${gz + b}`) || [])
+          if ((tx - x) ** 2 + (tz - z) ** 2 < r * r) return true;
+    return false;
+  }
+  // 막히면 조금씩 꺾은 방향으로 미끄러지듯 지나간다. 움직였으면 true.
+  function tryMove(p, dx, dz, step) {
+    const tries = [0, 0.45, -0.45, 0.9, -0.9, 1.3, -1.3].map((ang) => {
+      const c = Math.cos(ang), sn = Math.sin(ang);
+      return [dx * c - dz * sn, dx * sn + dz * c, Math.max(c, 0.35)];
+    });
+    tries.push([-dz, dx, 0.35], [dz, -dx, 0.35]);
+    for (const [mx, mz, k2] of tries) {
+      const nx = p.x + mx * step * k2, nz = p.z + mz * step * k2;
+      if (!blocked(nx, nz)) { p.x = nx; p.z = nz; return true; }
+    }
+    return false;
   }
 
   // ---------- 구름·배·별 ----------
@@ -382,13 +561,14 @@ function init() {
   const boats = [];
   for (let i = 0; i < 3; i++) {
     const b = new THREE.Group();
-    b.add(shade(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 1.1), M("#8a5a3c"))));
+    b.add(shade(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 2.6), M("#8a5a3c"))));
     const sh = new THREE.Shape();
     sh.moveTo(0, 0); sh.lineTo(0, 2.4); sh.lineTo(1.5, 0.2); sh.closePath();
     const sail = shade(new THREE.Mesh(new THREE.ShapeGeometry(sh), M("#fbf7ee", { side: THREE.DoubleSide })));
-    sail.position.set(-0.4, 0.3, 0);
+    sail.rotation.y = -Math.PI / 2;
+    sail.position.set(0, 0.3, 0.4);
     b.add(sail);
-    b.userData = { off: i * 120, lane: (i - 1) * 1.6, v: 3 + i };
+    b.userData = { off: (i * Math.PI * 2) / 3, ra: 30 - i * 5, rb: 15 - i * 3, v: 0.05 + i * 0.015 };
     scene.add(b);
     boats.push(b);
   }
@@ -414,9 +594,11 @@ function init() {
     return a + d * t;
   };
   const pick = (a) => a[Math.floor(rand() * a.length)];
-  const roadPoint = (road, u) => {
-    const i = clamp(Math.floor(u), 0, road.length - 2), f = u - i;
-    const a = road[i], b = road[i + 1];
+  const LOOP_LEN = roadPts.length - 1;
+  const roadPoint = (u) => {
+    u = ((u % LOOP_LEN) + LOOP_LEN) % LOOP_LEN;
+    const i = Math.floor(u), f = u - i;
+    const a = roadPts[i], b = roadPts[i + 1];
     return [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, Math.atan2(b.x - a.x, b.y - a.y)];
   };
   const SKIN = ["#f1c9a5", "#e8b48f", "#d9a07a", "#c68a63"];
@@ -426,13 +608,14 @@ function init() {
   const HATS = ["none", "straw", "cap", "beanie", "bun", "none", "straw"];
   const GENERIC = [
     "두물머리 느티나무는 꼭 보고 가세요.",
-    "강은 다리로만 건널 수 있어요.",
+    "이 길은 한 바퀴 돌면 정문으로 돌아와요.",
+    "정문 옆 전광판에 모든 집이 다 나와요.",
     "번호 배지가 달린 집이 하나하나 프로젝트예요.",
     "오늘 양평 날씨 참 좋네요!",
     "밤에 오면 창문마다 불이 켜져요.",
     "집 가까이 가면 안내판이 떠요.",
     "어, 평안이다! 오늘도 천천히 걸어요.",
-    "평안이는 물가에 오면 제일 신나 보여요.",
+    "평안이는 호숫가에 오면 제일 신나 보여요.",
   ];
   const projLine = (p) => p.retired
     ? `「${p.title}」, 지금은 쉬고 있대요.`
@@ -441,61 +624,121 @@ function init() {
         `${p.num}번 집에 가 보세요. 「${p.title}」 이야기가 있어요.`,
         p.url ? `「${p.title}」, 링크만 열면 바로 써요!` : `「${p.title}」 코드는 GitHub에 있어요.`,
       ]);
-  const roads = [southRoad.filter((q) => q.x > -100 && q.x < 140), northRoad.filter((q) => q.x < 140)];
   const npcs = [];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 8; i++) {
     const g = makePerson({
       shirt: pick(SHIRT), pants: pick(PANTS), skin: pick(SKIN), hairColor: pick(HAIR),
       hat: pick(HATS), hatColor: pick(["#d9b56b", "#e07a5f", "#3f9b74", "#5f8fc0", "#f4ede0"]),
     });
     g.scale.setScalar(0.72);
-    const road = roads[i % 2];
     const n = {
-      road, u: rand() * (road.length - 1), dir: rand() < 0.5 ? 1 : -1, speed: 1.6 + rand() * 1.6,
-      lane: (rand() - 0.5) * 1.2, pause: 0, line: rand() < 0.65 ? projLine(P[Math.floor(rand() * N)]) : pick(GENERIC),
+      u: rand() * LOOP_LEN, dir: rand() < 0.5 ? 1 : -1, speed: 1.6 + rand() * 1.6,
+      lane: (rand() - 0.5) * 1.6, pause: 0, line: rand() < 0.65 ? projLine(P[Math.floor(rand() * N)]) : pick(GENERIC),
     };
-    const [x, z, a] = roadPoint(road, n.u);
+    const [x, z, a] = roadPoint(n.u);
     g.position.set(x + Math.cos(a) * n.lane, 0, z - Math.sin(a) * n.lane);
     g.rotation.y = n.dir > 0 ? a : a + Math.PI;
     g.userData.npc = n;
+    g.userData.headY = 2.35;
     scene.add(g);
     npcs.push(g);
   }
 
-  // 주인공: 평안이
+  // ---------- 동물 친구들 ----------
+  const ANIMAL = {
+    dog: { speed: 2.6, pause: [1, 3], snd: "멍멍! ", lines: ["멍! 정문 전광판에 집 번호가 다 나와요.", "꼬리가 멈추질 않아요. 오늘 손님 많다멍!"] },
+    cat: { speed: 1.9, pause: [2, 6], snd: "냐옹… ", lines: ["냐옹… 호숫가 햇볕이 제일 따뜻해.", "냥. 밤에 오면 전광판이 더 예뻐."] },
+    bear: { speed: 1.4, pause: [2, 5], snd: "곰곰… ", lines: ["곰돌이는 꿀보다 새 프로젝트가 좋아요.", "느티나무 그늘에서 낮잠 자기 딱이에요."] },
+    rabbit: { speed: 3.2, pause: [0.6, 2.2], snd: "깡총! ", lines: ["깡총! 한 바퀴 돌면 정문으로 돌아와요.", "깡총깡총, 01번 집부터 차례로 가 봐요!"] },
+    sheep: { speed: 1.2, pause: [2, 5], snd: "메에~ ", lines: ["메에~ 천천히 걸어도 다 볼 수 있어요.", "메에… 풀이 참 맛있는 마을이에요."] },
+    capybara: { speed: 0.8, pause: [3, 8], snd: "(느긋) ", lines: ["귤 하나 먹을래? …아, 이건 내 모자야.", "호수 보면서 멍때리기 좋은 날이네."], shore: true },
+  };
+  const animals = [];
+  const pickTarget = (a, from) => {
+    const info = ANIMAL[a.kind];
+    for (let i = 0; i < 30; i++) {
+      let x, z;
+      if (info.shore && rand() < 0.8) {
+        const th = rand() * Math.PI * 2, r = 1.12 + rand() * 0.15;
+        x = Math.cos(th) * (LAKE_A + 2) * r; z = Math.sin(th) * (LAKE_B + 2) * r;
+      } else {
+        const th = rand() * Math.PI * 2, d = 6 + rand() * 26;
+        x = from.x + Math.cos(th) * d; z = from.z + Math.sin(th) * d;
+      }
+      if (ell(x, z, 108, 78) < 1 && !blocked(x, z)) return { x, z };
+    }
+    return { x: from.x, z: from.z };
+  };
+  const kinds = Object.keys(ANIMAL);
+  for (let i = 0; i < kinds.length * 2; i++) {
+    const kind = kinds[i % kinds.length];
+    const g = makeAnimal(kind, Math.floor(i / kinds.length));
+    g.scale.setScalar(0.78);
+    let x = 0, z = 0;
+    for (let tries = 0; tries < 80; tries++) {
+      if (ANIMAL[kind].shore) { const th = rand() * Math.PI * 2; x = Math.cos(th) * (LAKE_A + 5); z = Math.sin(th) * (LAKE_B + 5); }
+      else { x = -95 + rand() * 190; z = -65 + rand() * 120; }
+      if (ell(x, z, 105, 75) < 1 && !blocked(x, z) && !nearGate(x, z)) break;
+    }
+    // 정문 옆에 한 마리쯤은 마중 나와 있게
+    if (i === 0) { x = -6.5; z = GATE_Z + 5; }
+    g.position.set(x, 0, z);
+    g.rotation.y = rand() * Math.PI * 2;
+    const info = ANIMAL[kind];
+    const a = {
+      kind, target: null, pause: rand() * 3, stuck: 0, speed: info.speed * (0.85 + rand() * 0.3), cur: 0,
+      line: rand() < 0.5 ? info.snd + projLine(P[Math.floor(rand() * N)]) : pick(info.lines),
+    };
+    a.target = pickTarget(a, g.position);
+    g.userData.npc = a;
+    scene.add(g);
+    animals.push(g);
+  }
+
+  // 주인공: 평안이 (늘 정문 앞에 서 있다)
+  const HOME = { x: 0, z: GATE_Z + 4 };
   const player = makePyeongani();
   player.scale.setScalar(0.72);
-  player.add(makeRing("#8DD3F0"));
-  player.visible = false;
+  const ring = makeRing("#8DD3F0");
+  ring.visible = false;
+  player.add(ring);
+  const goHome = () => { player.position.set(HOME.x, 0, HOME.z); player.rotation.y = 0; };
+  goHome();
   scene.add(player);
 
   // ---------- 낮/밤 ----------
   const THEMES = {
     day: { sky: "#cfe0e3", fog: "#dde6df", ground: "#b8c98f", bank: "#dacfae", water: "#5f9fc0", road: "#d8c8a0", hill: "#93ad7c", mount: "#a8bea6",
-      pine: "#5b8a53", round: "#7aa35e", hemi: ["#ffffff", "#b5a585", 1.2], sun: ["#fff1d6", 2.4], win: "#40505f", winI: 0, bulbI: 0, cloud: "#ffffff", stars: false, exp: 1.0 },
+      pine: "#5b8a53", round: "#7aa35e", hemi: ["#ffffff", "#b5a585", 1.2], sun: ["#fff1d6", 2.4], win: "#40505f", winI: 0, bulbI: 0, cloud: "#ffffff", stars: false, exp: 1.0, neon: 0 },
     night: { sky: "#0c1322", fog: "#0f1828", ground: "#2c3d30", bank: "#45443b", water: "#24476b", road: "#57503f", hill: "#25362b", mount: "#18222f",
-      pine: "#1e3a28", round: "#29472f", hemi: ["#8a9ce0", "#2b2a22", 1.35], sun: ["#b8c6ff", 1.4], win: "#ffd27e", winI: 2.4, bulbI: 3, cloud: "#36405a", stars: true, exp: 1.25 },
+      pine: "#1e3a28", round: "#29472f", hemi: ["#8a9ce0", "#2b2a22", 1.35], sun: ["#b8c6ff", 1.4], win: "#ffd27e", winI: 2.4, bulbI: 3, cloud: "#36405a", stars: true, exp: 1.25, neon: 40 },
   };
   function applyTheme(dark) {
     const t = dark ? THEMES.night : THEMES.day;
     scene.background.set(t.sky);
     scene.fog.color.set(t.fog);
     for (const k of ["ground", "bank", "road", "hill", "mount", "pine", "round", "cloud"]) mats[k].color.set(t[k]);
-    waterMain.color.set(t.water);
-    waterTrib.color.set(t.water);
+    water.color.set(t.water);
     hemi.color.set(t.hemi[0]); hemi.groundColor.set(t.hemi[1]); hemi.intensity = t.hemi[2];
     sun.color.set(t.sun[0]); sun.intensity = t.sun[1];
     mats.win.color.set(t.win); mats.win.emissiveIntensity = t.winI;
     mats.bulb.emissiveIntensity = t.bulbI;
+    boardLight.intensity = t.neon;
     stars.visible = t.stars;
     renderer.toneMappingExposure = t.exp;
   }
   applyTheme(darkQuery.matches);
   darkQuery.addEventListener("change", (e) => applyTheme(e.matches));
 
-  // ---------- 카메라 경로 ----------
-  const stops = [{ pos: new THREE.Vector3(-8, 64, 104), look: new THREE.Vector3(8, 0, -6) }];
-  spots.forEach((sp) => stops.push({ pos: new THREE.Vector3(sp.x - 30, 19, riverZ(sp.x - 30) - sp.s * 5), look: new THREE.Vector3(sp.x + 2, 2.5, sp.z) }));
+  // ---------- 카메라 경로: 정문 → 타원 한 바퀴 ----------
+  const stops = [{ pos: new THREE.Vector3(10, 26, 112), look: new THREE.Vector3(6, 3, 34) }];
+  spots.forEach((sp) => {
+    const tx = -Math.sin(sp.t), tz = Math.cos(sp.t); // 진행 방향(시계 반대) 접선
+    stops.push({
+      pos: new THREE.Vector3(sp.x - sp.n.x * 30 + tx * 7, 18, sp.z - sp.n.y * 30 + tz * 7),
+      look: new THREE.Vector3(sp.x, 2.5, sp.z),
+    });
+  });
 
   const progress = () => {
     const total = tour.offsetHeight - innerHeight;
@@ -564,35 +807,17 @@ function init() {
   const joyV = { x: 0, y: 0 };
   const pv = new THREE.Vector3(0, 0, 1);
 
-  function blocked(x, z) {
-    if (x < -140 || x > 165 || z < -115 || z > 105) return true;
-    if (Math.abs(z - riverZ(x)) < 4.4 && !BRIDGES.some((bx) => Math.abs(x - bx) < 1.0)) return true;
-    if (tribPts.some((q) => (q.x - x) ** 2 + (q.y - z) ** 2 < 3.6 ** 2)) return true;
-    for (let i = 0; i < N; i++) {
-      const sp = spots[i], r = P[i].cat === "yp" ? 4.3 : P[i].cat === "tool" ? 3.7 : 3.3;
-      if ((sp.x - x) ** 2 + (sp.z - z) ** 2 < r * r) return true;
-    }
-    if ((x - TREE_X) ** 2 + (z - TREE_Z) ** 2 < 2.4 ** 2) return true;
-    const gx = Math.floor(x / 4), gz = Math.floor(z / 4);
-    for (let a = -1; a <= 1; a++)
-      for (let b = -1; b <= 1; b++)
-        for (const [tx, tz, r] of treeGrid.get(`${gx + a},${gz + b}`) || [])
-          if ((tx - x) ** 2 + (tz - z) ** 2 < r * r) return true;
-    return false;
-  }
-
   function enterWalk() {
     if (walking) return;
     stopAuto();
     walking = true;
     html.classList.add("walking");
-    const sp = spots[clamp(Math.round(cur) - 1, 0, N - 1)];
-    const px = sp.x - 4;
-    player.position.set(px, 0, riverZ(px) + sp.s * 7.6);
-    player.rotation.y = sp.s > 0 ? 0 : Math.PI;
-    yaw = sp.s > 0 ? Math.PI : 0;
+    // 늘 정문에서 출발: 평안이 등 뒤에서 마을 안쪽(-z)을 바라본다
+    goHome();
+    player.rotation.y = Math.PI;
+    yaw = 0;
     pitch = 0.42; pSpeed = 0;
-    player.visible = true;
+    ring.visible = true;
     shown = -1;
     shift = 0;
     walkExit?.focus({ preventScroll: true });
@@ -604,7 +829,8 @@ function init() {
     keys.clear();
     joyV.x = joyV.y = 0;
     if (joyKnob) joyKnob.style.transform = "";
-    player.visible = false;
+    ring.visible = false;
+    goHome();
     bubble?.classList.remove("on");
     talking = null;
     shown = -1;
@@ -690,23 +916,7 @@ function init() {
       player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(pv.x, pv.z), Math.min(1, dt * 12));
     }
     const p = player.position, step = pSpeed * dt;
-    if (step > 0.0001) {
-      // 막히면 조금씩 꺾은 방향으로 미끄러지듯 지나간다 (강둑·벽을 따라 걷기)
-      let moved = false;
-      // 정확한 직각 방향은 삼각함수 오차 없이 직접 만든다 (다리 난간을 따라 걸을 때 필요)
-      const tries = [0, 0.45, -0.45, 0.9, -0.9, 1.3, -1.3].map((ang) => {
-        const c = Math.cos(ang), sn = Math.sin(ang);
-        return [pv.x * c - pv.z * sn, pv.x * sn + pv.z * c, Math.max(c, 0.35)];
-      });
-      tries.push([-pv.z, pv.x, 0.35], [pv.z, -pv.x, 0.35]);
-      for (const [dx, dz, k2] of tries) {
-        const nx = p.x + dx * step * k2, nz = p.z + dz * step * k2;
-        if (!blocked(nx, nz)) { p.x = nx; p.z = nz; moved = true; break; }
-      }
-      if (!moved) pSpeed *= 0.4;
-    }
-    const onBridge = Math.abs(p.z - riverZ(p.x)) < 7.6 && BRIDGES.some((bx) => Math.abs(p.x - bx) < 1.3);
-    p.y += ((onBridge ? 0.92 : 0) - p.y) * Math.min(1, dt * 12);
+    if (step > 0.0001 && !tryMove(p, pv.x, pv.z, step)) pSpeed *= 0.4;
     animatePerson(player, pSpeed, dt, time);
 
     const hd = Math.cos(pitch) * camDist, vd = Math.sin(pitch) * camDist + 1.2;
@@ -725,29 +935,55 @@ function init() {
   }
 
   const headV = new THREE.Vector3();
+  const faceTo = (g, x, z, k) => (g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(x - g.position.x, z - g.position.z), k));
   function updateNpcs(dt) {
     let talk = null, td = 4.5 * 4.5;
-    if (walking) for (const g of npcs) {
+    if (walking) for (const g of npcs.concat(animals)) {
       const d = (g.position.x - player.position.x) ** 2 + (g.position.z - player.position.z) ** 2;
       if (d < td) { td = d; talk = g; }
     }
+    const move = !reduceMotion || walking;
     for (const g of npcs) {
       const n = g.userData.npc;
       let speed = 0;
       if (g === talk) {
-        g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(player.position.x - g.position.x, player.position.z - g.position.z), Math.min(1, dt * 6));
+        faceTo(g, player.position.x, player.position.z, Math.min(1, dt * 6));
       } else if (n.pause > 0) {
         n.pause -= dt;
-      } else if (!reduceMotion || walking) {
-        n.u += (n.dir * n.speed * dt) / 2;
-        if (n.u <= 0 || n.u >= n.road.length - 1.001) { n.dir *= -1; n.u = clamp(n.u, 0, n.road.length - 1.001); }
-        else if (Math.random() < dt * 0.05) n.pause = 1 + Math.random() * 3;
+      } else if (move) {
+        n.u += (n.dir * n.speed * dt) / 1.6;
+        if (Math.random() < dt * 0.04) n.pause = 1 + Math.random() * 3;
+        if (Math.random() < dt * 0.01) n.dir *= -1;
         speed = n.speed;
-        const [x, z, a] = roadPoint(n.road, n.u);
+        const [x, z, a] = roadPoint(n.u);
         g.position.set(x + Math.cos(a) * n.lane, 0, z - Math.sin(a) * n.lane);
         g.rotation.y = lerpAngle(g.rotation.y, n.dir > 0 ? a : a + Math.PI, Math.min(1, dt * 8));
       }
       animatePerson(g, speed, dt, time);
+    }
+    for (const g of animals) {
+      const a = g.userData.npc, p = g.position;
+      let want = 0;
+      if (g === talk) {
+        faceTo(g, player.position.x, player.position.z, Math.min(1, dt * 5));
+      } else if (a.pause > 0) {
+        a.pause -= dt;
+      } else if (move) {
+        const dx = a.target.x - p.x, dz = a.target.z - p.z, d = Math.hypot(dx, dz);
+        if (d < 0.6) {
+          const [lo, hi] = ANIMAL[a.kind].pause;
+          a.pause = lo + Math.random() * (hi - lo);
+          a.target = pickTarget(a, p);
+        } else {
+          want = a.speed;
+          const ux = dx / d, uz = dz / d;
+          faceTo(g, a.target.x, a.target.z, Math.min(1, dt * 5));
+          if (tryMove(p, ux, uz, a.cur * dt)) a.stuck = 0;
+          else if ((a.stuck += dt) > 0.8) { a.stuck = 0; a.target = pickTarget(a, p); }
+        }
+      }
+      a.cur += (want - a.cur) * Math.min(1, dt * 6);
+      animateAnimal(g, a.cur, dt, time);
     }
     if (!bubble) return;
     if (talk !== talking) {
@@ -756,7 +992,7 @@ function init() {
       bubble.classList.toggle("on", !!talk);
     }
     if (talk) {
-      headV.set(talk.position.x, 2.35, talk.position.z).project(camera);
+      headV.set(talk.position.x, talk.userData.headY * talk.scale.y, talk.position.z).project(camera);
       bubble.style.left = `${((headV.x + 1) / 2) * W}px`;
       bubble.style.top = `${((1 - headV.y) / 2) * H}px`;
     }
@@ -788,6 +1024,8 @@ function init() {
       camera.clearViewOffset();
       camera.updateProjectionMatrix();
     } else {
+      // 평안이는 정문 앞에서 제자리 숨쉬기
+      animatePerson(player, 0, dt, time);
       const target = progress() * N;
       cur = reduceMotion ? target : cur + (target - cur) * Math.min(1, dt * 4.5);
       const i0 = Math.max(0, Math.min(Math.floor(cur), N - 1));
@@ -795,7 +1033,7 @@ function init() {
       const a = stops[i0], b = stops[i0 + 1];
       pos.lerpVectors(a.pos, b.pos, f);
       look.lerpVectors(a.look, b.look, f);
-      pos.y += Math.sin(Math.PI * f) * (i0 === 0 ? 0 : 6);
+      pos.y += Math.sin(Math.PI * f) * (i0 === 0 ? 10 : 6);
       const far = camera.aspect < 0.8 ? 1.75 : camera.aspect < 1.2 ? 1.3 : 1;
       if (far !== 1) pos.sub(look).multiplyScalar(far).add(look);
       pos.x += Math.sin(time * 0.25) * 0.8;
@@ -812,9 +1050,11 @@ function init() {
       camera.lookAt(lookCur);
 
       // 글이 왼쪽에 있으니 큰 화면에서는 장면을 오른쪽으로 민다
+      // 세로 화면 첫 장면: 정문이 글과 버튼 아래로 오도록 장면을 아래로 민다
       const wantShift = W > 900 ? 0.17 : 0;
       shift += (wantShift - shift) * Math.min(1, dt * 6);
-      if (shift > 0.001) camera.setViewOffset(W, H, -W * shift, 0, W, H);
+      const down = camera.aspect < 0.8 ? 0.2 * Math.max(0, 1 - cur) : 0;
+      if (shift > 0.001 || down > 0.001) camera.setViewOffset(W, H, -W * shift, -H * down, W, H);
       else { camera.clearViewOffset(); }
       camera.updateProjectionMatrix();
 
@@ -825,9 +1065,8 @@ function init() {
       hero.style.visibility = heroK > 0.98 ? "hidden" : "visible";
       scrim.style.opacity = String(1 - Math.min(1, cur) * 0.55);
       hint.classList.toggle("off", cur > 0.12);
-      tpLabel.textContent = k < 1 ? "마을 입구" : `${P[k - 1].num} / ${String(N).padStart(2, "0")}`;
+      tpLabel.textContent = k < 1 ? "정문" : `${P[k - 1].num} / ${String(N).padStart(2, "0")}`;
       tpBar.style.transform = `scaleX(${cur / N})`;
-
     }
     showCard(k);
     updateNpcs(dt);
@@ -844,15 +1083,22 @@ function init() {
       marker.material.emissive.set(catColor(P[k - 1].cat));
     }
 
-    waterTex.offset.x += dt * 0.05;
-    tribTex.offset.x -= dt * 0.07;
+    // 전광판: 글자가 흐르고 둘레 전구가 번갈아 깜빡인다
+    if (!reduceMotion) {
+      marqueeTex.offset.x = (marqueeTex.offset.x + dt * (2.4 / BOARD.w) * marqueeTex.repeat.x) % 1;
+      const on = Math.floor(time * 4) % 2;
+      neonBulbs[on].color.set("#ffe28a");
+      neonBulbs[1 - on].color.set("#5a4a2a");
+      headerMat.opacity = 0.88 + Math.sin(time * 9) * 0.06 + (Math.random() < 0.01 ? -0.4 : 0);
+    }
+
+    waterTex.offset.x += dt * 0.004;
     flags.forEach((fl, i) => (fl.rotation.y = Math.sin(time * 2.2 + i) * 0.35));
     clouds.forEach((c) => { c.position.x += dt * c.userData.v; if (c.position.x > 190) c.position.x = -190; });
     boats.forEach((bt) => {
-      const u = bt.userData;
-      const x = 170 - ((time * u.v + u.off) % 340);
-      bt.position.set(x, 0.3, riverZ(x) + u.lane);
-      bt.rotation.y = Math.PI - Math.atan(riverZ(x + 0.5) - riverZ(x - 0.5));
+      const u = bt.userData, th = u.off + time * u.v;
+      bt.position.set(Math.cos(th) * u.ra, 0.3, Math.sin(th) * u.rb);
+      bt.rotation.y = Math.atan2(-Math.sin(th) * u.ra, Math.cos(th) * u.rb);
     });
 
     renderer.render(scene, camera);

@@ -452,3 +452,193 @@ export function animatePerson(g, speed, dt, time) {
     r.head.rotation.z = r.headBase + Math.sin(r.phase) * 0.12 * k + Math.sin(time * 1.2) * 0.04;
   }
 }
+
+// ---------- 동물 친구들: 강아지·고양이·곰돌이·토끼·양·카피바라 ----------
+// 2등신 치비 비율. +z가 앞. 네 발 동물은 대각선 다리가 짝지어 걷고, 토끼는 깡충, 곰돌이는 두 발로 뒤뚱.
+const UNIT = new THREE.SphereGeometry(1, 14, 10);
+const AG = {
+  leg: new THREE.CylinderGeometry(0.11, 0.1, 0.42, 7).translate(0, -0.21, 0),
+  paw: new THREE.SphereGeometry(0.12, 7, 5).translate(0, -0.42, 0.02),
+  cone: new THREE.ConeGeometry(0.17, 0.34, 6),
+  tailRod: new THREE.CylinderGeometry(0.06, 0.08, 0.42, 6).translate(0, 0.21, 0),
+  catTail: new THREE.TorusGeometry(0.32, 0.065, 6, 14, Math.PI * 1.1),
+  whisker: new THREE.BoxGeometry(0.26, 0.012, 0.012),
+  leaf: new THREE.ConeGeometry(0.06, 0.16, 4),
+};
+const ANIMALS = {
+  dog: [{ fur: "#f2d7a4", ear: "#c99a5e", muzzle: "#fff4e0" }, { fur: "#b98352", ear: "#7a5232", muzzle: "#f3dcc0" }],
+  cat: [{ fur: "#f3a85c", ear: "#f3a85c", muzzle: "#fff1e0" }, { fur: "#a3a9b3", ear: "#a3a9b3", muzzle: "#eef0f4" }],
+  bear: [{ fur: "#a8754a", ear: "#8c5f3a", muzzle: "#ecd1aa" }],
+  rabbit: [{ fur: "#fbf8f2", ear: "#fbf8f2", muzzle: "#ffffff" }],
+  sheep: [{ fur: "#fbf7ee", ear: "#4a403a", muzzle: "#4a403a" }],
+  capybara: [{ fur: "#a87a52", ear: "#8a6040", muzzle: "#7d5638" }],
+};
+export const ANIMAL_KINDS = Object.keys(ANIMALS);
+
+/** @param {"dog"|"cat"|"bear"|"rabbit"|"sheep"|"capybara"} kind @param {number} [variant] */
+export function makeAnimal(kind, variant = 0) {
+  const pal = ANIMALS[kind][variant % ANIMALS[kind].length];
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  g.add(body);
+  const add = (parent, geo, color, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => {
+    const m = new THREE.Mesh(geo, mat(color));
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const grp = (parent, x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); parent.add(o); return o; };
+  const legs = [], ears = [], arms = [];
+  let tail = null, headY = 1.75;
+  const biped = kind === "bear";
+
+  // 몸통과 다리
+  if (biped) {
+    add(body, UNIT, pal.fur, 0, 0.82, 0, 0.56, 0.6, 0.5);
+    add(body, UNIT, pal.muzzle, 0, 0.78, 0.25, 0.34, 0.38, 0.28);
+    for (const s of [-1, 1]) {
+      const l = grp(body, s * 0.24, 0.42, 0);
+      add(l, AG.leg, pal.fur, 0, 0, 0, 1.5, 0.9, 1.5);
+      add(l, AG.paw, pal.fur, 0, 0.04, 0, 1.4, 1, 1.4);
+      legs.push(l);
+      const a = grp(body, s * 0.5, 1.12, 0.05);
+      add(a, AG.leg, pal.fur, 0, 0, 0, 1.2, 1.05, 1.2);
+      a.rotation.z = s * 0.35;
+      arms.push(a);
+    }
+  } else {
+    const long = kind === "capybara" ? 1.45 : kind === "sheep" ? 1.1 : 1;
+    const by = kind === "rabbit" ? 0.56 : 0.68;
+    add(body, UNIT, pal.fur, 0, by, 0, 0.48, 0.42, 0.56 * long);
+    const lz = 0.3 * long, lh = kind === "rabbit" ? 0.36 : 0.46;
+    for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+      const l = grp(body, sx * 0.22, lh, sz * lz);
+      const legC = kind === "sheep" ? "#4a403a" : pal.fur;
+      add(l, AG.leg, legC, 0, 0, 0, 1, kind === "rabbit" ? 0.8 : 1, 1);
+      add(l, AG.paw, legC, 0, kind === "rabbit" ? 0.08 : 0, 0);
+      legs.push(l);
+    }
+    if (kind === "sheep") // 몽글몽글 털
+      for (const [x, y, z, r] of [[0, 0.95, 0, 0.36], [-0.3, 0.78, 0.25, 0.3], [0.3, 0.78, 0.25, 0.3], [-0.3, 0.78, -0.28, 0.3], [0.3, 0.78, -0.28, 0.3],
+        [0, 0.9, 0.38, 0.3], [0, 0.9, -0.42, 0.3], [-0.38, 0.6, 0, 0.28], [0.38, 0.6, 0, 0.28], [0, 0.55, 0.45, 0.24], [0, 0.55, -0.48, 0.24]])
+        add(body, UNIT, pal.fur, x, y, z, r);
+    headY = kind === "rabbit" ? 1.12 : kind === "capybara" ? 1.0 : 1.18;
+  }
+
+  // 머리
+  const hz = biped ? 0.05 : kind === "capybara" ? 0.82 : kind === "sheep" ? 0.62 : 0.5;
+  const head = grp(body, 0, biped ? 1.62 : headY, hz);
+  const headC = kind === "sheep" ? pal.muzzle : pal.fur;
+  if (kind === "capybara") add(head, UNIT, headC, 0, 0, 0.05, 0.42, 0.4, 0.55);
+  else add(head, UNIT, headC, 0, 0, 0, kind === "sheep" ? 0.4 : 0.52, kind === "sheep" ? 0.42 : 0.48, kind === "sheep" ? 0.42 : 0.48);
+  const fz = kind === "capybara" ? 0.55 : kind === "sheep" ? 0.4 : 0.45;
+  const eyeY = kind === "capybara" ? 0.17 : 0.06, eyeX = kind === "capybara" ? 0.17 : kind === "sheep" ? 0.15 : 0.19;
+  // 눈·볼
+  for (const s of [-1, 1]) {
+    if (kind === "sheep") add(head, UNIT, "#ffffff", s * eyeX, eyeY, fz - 0.06, 0.075);
+    const ez = kind === "capybara" ? 0.47 : fz - 0.02;
+    add(head, UNIT, "#1d1c18", s * eyeX, eyeY, ez, kind === "capybara" ? 0.055 : 0.06);
+    add(head, UNIT, "#ffffff", s * eyeX + 0.02, eyeY + 0.025, ez + 0.045, 0.018);
+    if (kind !== "capybara" && kind !== "sheep") add(head, UNIT, "#f5a3a3", s * 0.3, -0.1, fz - 0.12, 0.08, 0.05, 0.04);
+  }
+  // 주둥이·코
+  if (kind === "dog" || kind === "bear") {
+    add(head, UNIT, pal.muzzle, 0, -0.12, fz - 0.06, 0.2, 0.15, 0.14);
+    add(head, UNIT, "#2a2320", 0, -0.06, fz + 0.06, 0.07, 0.05, 0.05);
+  } else if (kind === "cat" || kind === "rabbit") {
+    add(head, UNIT, pal.muzzle, -0.07, -0.13, fz - 0.06, 0.1, 0.08, 0.07);
+    add(head, UNIT, pal.muzzle, 0.07, -0.13, fz - 0.06, 0.1, 0.08, 0.07);
+    add(head, UNIT, "#f08a9a", 0, -0.07, fz - 0.01, 0.045, 0.035, 0.035);
+    if (kind === "cat") for (const s of [-1, 1]) for (const a of [-0.12, 0.12]) {
+      const w = add(head, AG.whisker, "#5d5a50", s * 0.3, -0.12 + a * 0.3, fz - 0.1);
+      w.rotation.z = s * a;
+    }
+  } else if (kind === "capybara") {
+    add(head, UNIT, pal.muzzle, 0, -0.06, 0.48, 0.3, 0.26, 0.16);
+    for (const s of [-1, 1]) add(head, UNIT, "#2a2320", s * 0.08, -0.02, 0.62, 0.03);
+  }
+  // 귀
+  const ear = (x, y, z) => { const e = grp(head, x, y, z); ears.push(e); return e; };
+  if (kind === "dog") for (const s of [-1, 1]) {
+    const e = ear(s * 0.42, 0.12, -0.02);
+    add(e, UNIT, pal.ear, 0, -0.2, 0, 0.13, 0.28, 0.2);
+    e.rotation.z = s * 0.25;
+  } else if (kind === "cat") for (const s of [-1, 1]) {
+    const e = ear(s * 0.27, 0.4, -0.02);
+    add(e, AG.cone, pal.ear, 0, 0, 0);
+    add(e, AG.cone, "#f5b8b8", 0, -0.03, 0.05, 0.6, 0.7, 0.4);
+    e.rotation.z = -s * 0.3;
+  } else if (kind === "bear") for (const s of [-1, 1]) {
+    const e = ear(s * 0.36, 0.38, -0.04);
+    add(e, UNIT, pal.ear, 0, 0, 0, 0.17, 0.17, 0.1);
+    add(e, UNIT, pal.muzzle, 0, 0, 0.06, 0.09, 0.09, 0.05);
+  } else if (kind === "rabbit") for (const s of [-1, 1]) {
+    const e = ear(s * 0.17, 0.36, -0.06);
+    add(e, UNIT, pal.ear, 0, 0.36, 0, 0.11, 0.4, 0.07);
+    add(e, UNIT, "#f6c1c8", 0, 0.36, 0.04, 0.06, 0.3, 0.04);
+    e.rotation.z = -s * 0.18;
+  } else if (kind === "sheep") {
+    for (const s of [-1, 1]) {
+      const e = ear(s * 0.38, 0.06, -0.02);
+      add(e, UNIT, pal.ear, s * 0.08, 0, 0, 0.16, 0.07, 0.1);
+      e.rotation.z = -s * 0.3;
+    }
+    add(head, UNIT, pal.fur, 0, 0.36, -0.02, 0.26, 0.17, 0.24); // 앞머리 털
+  } else if (kind === "capybara") {
+    for (const s of [-1, 1]) { const e = ear(s * 0.3, 0.32, -0.18); add(e, UNIT, pal.ear, 0, 0, 0, 0.08, 0.07, 0.05); }
+    add(head, UNIT, "#f39a2b", 0, 0.5, -0.05, 0.17, 0.15, 0.17); // 머리 위 귤
+    const lf = add(head, AG.leaf, "#4f9a4a", 0.05, 0.68, -0.05);
+    lf.rotation.z = -0.6;
+  }
+  // 꼬리
+  if (kind === "dog") { tail = grp(body, 0, 0.85, -0.52); add(tail, AG.tailRod, pal.fur); tail.rotation.x = -0.7; }
+  else if (kind === "cat") { tail = grp(body, 0, 0.75, -0.55); const t = add(tail, AG.catTail, pal.fur, 0, 0.32, 0); t.rotation.y = Math.PI / 2; t.rotation.z = -Math.PI / 2; }
+  else if (kind === "rabbit") { tail = grp(body, 0, 0.62, -0.55); add(tail, UNIT, "#ffffff", 0, 0, 0, 0.14); }
+  else if (kind === "bear") { tail = grp(body, 0, 0.55, -0.45); add(tail, UNIT, pal.fur, 0, 0, 0, 0.1); }
+  else if (kind === "sheep") { tail = grp(body, 0, 0.8, -0.72); add(tail, UNIT, pal.fur, 0, 0, 0, 0.12); }
+
+  g.userData.rig = { kind, body, head, legs, arms, ears, tail, phase: Math.random() * 6, hop: 0 };
+  g.userData.headY = biped ? 2.4 : headY + 0.75;
+  return g;
+}
+
+/** speed: 초당 이동 거리. 0이면 제자리에서 숨 쉬고 두리번거린다. */
+export function animateAnimal(g, speed, dt, time) {
+  const r = g.userData.rig;
+  const k = Math.min(1, speed / 2.2);
+  r.phase += dt * (4 + speed * 2.4);
+  const s = Math.sin(r.phase);
+  const idle = 1 - k;
+  if (r.kind === "bear") {
+    r.legs[0].rotation.x = s * 0.6 * k;
+    r.legs[1].rotation.x = -s * 0.6 * k;
+    r.arms[0].rotation.x = -s * 0.5 * k;
+    r.arms[1].rotation.x = s * 0.5 * k;
+    r.body.rotation.z = s * 0.1 * k + Math.sin(time * 1.3) * 0.03 * idle;
+    r.body.position.y = Math.abs(Math.cos(r.phase)) * 0.06 * k;
+  } else if (r.kind === "rabbit") {
+    const hop = Math.abs(Math.sin(r.phase * 0.7));
+    r.body.position.y = hop * 0.42 * k;
+    r.body.rotation.x = Math.cos(r.phase * 0.7) * 0.18 * k;
+    for (const [i, l] of r.legs.entries()) l.rotation.x = (i < 2 ? -1 : 1) * hop * 0.6 * k;
+  } else {
+    const amp = r.kind === "capybara" ? 0.45 : 0.7;
+    r.legs[0].rotation.x = s * amp * k; r.legs[3].rotation.x = s * amp * k;
+    r.legs[1].rotation.x = -s * amp * k; r.legs[2].rotation.x = -s * amp * k;
+    r.body.position.y = Math.abs(Math.cos(r.phase)) * 0.05 * k;
+  }
+  // 숨쉬기·두리번
+  const br = 1 + Math.sin(time * 2.2 + r.phase * 0.1) * 0.025 * idle;
+  r.body.scale.set(1, br, 1);
+  r.head.rotation.y = Math.sin(time * 0.6 + r.phase * 0.3) * 0.45 * idle;
+  r.head.rotation.x = Math.sin(r.phase * 2) * 0.05 * k;
+  // 꼬리·귀
+  if (r.tail) {
+    if (r.kind === "dog") r.tail.rotation.z = Math.sin(time * (10 + 6 * k)) * 0.6;
+    else if (r.kind === "cat") r.tail.rotation.z = Math.sin(time * 1.4 + r.phase * 0.2) * 0.35;
+    else r.tail.rotation.z = Math.sin(time * 6) * 0.15;
+  }
+  r.ears.forEach((e, i) => { e.rotation.x = Math.sin(time * 3 + i * 1.7 + r.phase * 0.3) * (r.kind === "rabbit" ? 0.12 : 0.08) + s * 0.08 * k; });
+}
