@@ -1,24 +1,6 @@
 {
-  "fetchedAt": "2026-11-27T01:57:39.149Z",
+  "fetchedAt": "2026-12-09T06:02:13.488Z",
   "repos": [
-    {
-      "name": "exam",
-      "description": "",
-      "html_url": "https://github.com/ssoolee/exam",
-      "homepage": "",
-      "pages_url": "",
-      "language": "HTML",
-      "languages": {
-        "HTML": 58445
-      },
-      "stars": 0,
-      "forks": 0,
-      "topics": [],
-      "license": "",
-      "archived": false,
-      "created": "2026-11-25T04:31:34Z",
-      "pushed": "2026-11-25T06:00:02Z"
-    },
     {
       "name": "aiyptrip",
       "description": "양평 AI 여행 코스 추천 — Next.js 16 + LLM 에이전트 파이프라인 (Firebase App Hosting)",
@@ -37,7 +19,25 @@
       "license": "",
       "archived": false,
       "created": "2026-10-28T23:26:49Z",
-      "pushed": "2026-11-23T00:45:14Z"
+      "pushed": "2026-12-07T01:53:19Z"
+    },
+    {
+      "name": "exam",
+      "description": "",
+      "html_url": "https://github.com/ssoolee/exam",
+      "homepage": "",
+      "pages_url": "",
+      "language": "HTML",
+      "languages": {
+        "HTML": 58445
+      },
+      "stars": 0,
+      "forks": 0,
+      "topics": [],
+      "license": "",
+      "archived": false,
+      "created": "2026-11-25T04:31:34Z",
+      "pushed": "2026-11-25T06:00:02Z"
     },
     {
       "name": "ypcs",

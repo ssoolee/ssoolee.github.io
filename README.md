@@ -1,6 +1,6 @@
 # ssoolee.github.io
 
-GitHub 공개 저장소를 프로젝트 목록 페이지로 보여주는 정적 사이트입니다.
+직접 만들어 Firebase에 올린 웹앱 서비스를 소개하는 정적 사이트입니다.
 → https://ssoolee.github.io
 
 ## 구조
@@ -15,11 +15,10 @@ GitHub 공개 저장소를 프로젝트 목록 페이지로 보여주는 정적 
 
 ## 규칙
 
-- 공개 저장소만 나옵니다. 비공개·포크 저장소와 `site.exclude`에 적은 저장소는 빠집니다.
-- `projects.json`에 없는 새 공개 저장소는 GitHub 설명을 그대로 써서 목록 끝에 자동으로 붙습니다.
+- 소개 목록은 `data/projects.json`의 `projects`만 기준입니다(비공개 저장소여도 나옵니다). 새 서비스는 여기에 직접 추가하세요.
+- `repo`가 공개 저장소 이름과 같으면 언어·별·GitHub 링크가 붙고, 아니면 생략됩니다.
 - `featured: true` 는 맨 위로, `retired: true` 는 “운영 중지”로 표시하고 열기 링크를 숨깁니다.
 - 열기 링크는 `url` → 저장소 Homepage → GitHub Pages 주소 순으로 고릅니다.
-- `noOpen: true` 는 저장소에 주소가 생겨도 열기 링크를 만들지 않고 GitHub 링크만 둡니다.
 
 ## 로컬에서 보기
 

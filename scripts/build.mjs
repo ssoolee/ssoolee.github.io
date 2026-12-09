@@ -61,17 +61,12 @@ snapshot ??= JSON.parse(await readFile(snapPath, "utf8"));
 
 // ---------- 병합 ----------
 const byName = new Map(snapshot.repos.map((r) => [r.name, r]));
-const curated = conf.projects.filter((p) => byName.has(p.repo)); // 비공개·삭제된 저장소는 자동 제외
-const known = new Set(curated.map((p) => p.repo));
-const extra = snapshot.repos
-  .filter((r) => !known.has(r.name))
-  .sort((a, b) => b.pushed.localeCompare(a.pushed))
-  .map((r) => ({ repo: r.name, cat: "etc", label: "Repo", ko: "", desc: r.description, feats: [], stack: r.language }));
-
-const ordered = [...curated.filter((p) => p.featured), ...curated.filter((p) => !p.featured), ...extra];
+// 소개 목록은 projects.json 이 기준. 공개 저장소가 있으면 별·언어·GitHub 링크를 덧붙인다.
+const EMPTY = { description: "", html_url: "", homepage: "", pages_url: "", language: "", languages: {}, stars: 0, license: "", archived: false, created: "", pushed: "" };
+const ordered = [...conf.projects.filter((p) => p.featured), ...conf.projects.filter((p) => !p.featured)];
 const projects = ordered.map((p, i) => {
-  const g = byName.get(p.repo);
-  const url = p.noOpen ? "" : p.url || g.homepage || g.pages_url || ""; // noOpen: 열기 링크를 절대 만들지 않음
+  const g = { ...EMPTY, ...(byName.get(p.repo) || {}) };
+  const url = p.noOpen ? "" : p.url || g.homepage || g.pages_url || "";
   return { ...p, gh: g, num: String(i + 1).padStart(2, "0"), title: p.title || p.repo, url, retired: p.retired || g.archived };
 });
 
@@ -90,11 +85,11 @@ const tools = Object.entries(toolCount).sort((a, b) => b[1] - a[1] || a[0].local
 
 const stars = projects.reduce((s, p) => s + p.gh.stars, 0);
 const live = projects.filter((p) => p.url && !p.retired).length;
-const lastPush = projects.map((p) => p.gh.pushed).sort().at(-1);
+const lastPush = projects.map((p) => p.gh.pushed).filter(Boolean).sort().at(-1) || snapshot.fetchedAt;
 
 // ---------- HTML ----------
 const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const ymd = (iso) => iso.slice(0, 10).replaceAll("-", ".");
+const ymd = (iso = "") => iso.slice(0, 10).replaceAll("-", ".");
 const catLabel = Object.fromEntries(conf.categories.map((c) => [c.key, c.label]));
 const host = (u) => { try { return new URL(u).host + new URL(u).pathname.replace(/\/$/, ""); } catch { return u; } };
 
@@ -106,15 +101,14 @@ function row(p) {
     ? `<ul class="feats">${p.feats.map(([b, t]) => `<li><b>${esc(b)}</b>${esc(t)}</li>`).join("")}</ul>` : "";
   const spec = [
     ["Stack", p.stack || g.language || "—"],
-    ["Updated", ymd(g.pushed)],
-    ["Created", ymd(g.created)],
+    ...(g.pushed ? [["Updated", ymd(g.pushed)], ["Created", ymd(g.created)]] : []),
     ["Status", p.retired ? "운영 중지" : p.url ? "운영 중" : "소스 공개"],
     ...(g.license ? [["License", g.license]] : []),
     ...(p.url && !p.retired ? [["Host", host(p.url)]] : []),
   ].map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("");
   const links = [
     p.url && !p.retired ? `<a class="cta" href="${esc(p.url)}" target="_blank" rel="noopener">열기 ↗</a>` : "",
-    `<a class="cta ghost" href="${esc(g.html_url)}" target="_blank" rel="noopener">GitHub ↗</a>`,
+    g.html_url ? `<a class="cta ghost" href="${esc(g.html_url)}" target="_blank" rel="noopener">GitHub ↗</a>` : "",
   ].join("");
   return `
     <article class="work-row${p.retired ? " is-retired" : ""}" data-cat="${esc(p.cat)}" id="${esc(p.repo)}">
@@ -143,7 +137,7 @@ function tile(p) {
   const size = p.featured ? "big" : p.retired ? "small" : ++wideTurn % 3 === 0 ? "wide" : "small";
   const href = p.url && !p.retired ? p.url : g.html_url;
   const state = p.retired ? "운영 중지" : p.url ? "Live" : "Code";
-  const meta = [g.language, g.stars ? `★ ${g.stars}` : "", ymd(g.pushed)].filter(Boolean).map(esc).join(" · ");
+  const meta = [g.language, g.stars ? `★ ${g.stars}` : "", g.pushed ? ymd(g.pushed) : host(p.url)].filter(Boolean).map(esc).join(" · ");
   return `
     <div class="tile t-${size} tc-${esc(p.cat)}${p.retired ? " is-retired" : ""}" data-cat="${esc(p.cat)}">
       <a class="tile-hit" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(p.title)} ${p.url && !p.retired ? "열기" : "GitHub"}"></a>
@@ -169,7 +163,7 @@ const sceneData = {
     num: p.num, repo: p.repo, title: p.title, ko: p.ko || "", cat: p.cat, catLabel: catLabel[p.cat] || "기타",
     label: p.label, desc: p.desc || p.gh.description || "", url: p.retired ? "" : p.url, retired: !!p.retired,
     featured: !!p.featured, stars: p.gh.stars, lang: p.gh.language,
-    bytes: Object.values(p.gh.languages || {}).reduce((a, b) => a + b, 0), stack: stackTokens(p), gh: p.gh.html_url,
+    bytes: Object.values(p.gh.languages || {}).reduce((a, b) => a + b, 0) || 60000, stack: stackTokens(p), gh: p.gh.html_url,
   })),
 };
 const sceneJson = JSON.stringify(sceneData).replace(/</g, "\u003c");
@@ -197,7 +191,7 @@ const html = `<!doctype html>
 <a class="skip" href="#work">목록으로 바로 가기</a>
 <nav class="nav"><div class="nav-inner">
   <a class="nav-logo" href="#top">${esc(s.logo)}</a>
-  <div class="nav-clock">${esc(s.clockLabel)} <b id="clock">--:--:--</b><span class="nav-stars"> · 공개 저장소 <b>${projects.length}</b></span></div>
+  <div class="nav-clock">${esc(s.clockLabel)} <b id="clock">--:--:--</b><span class="nav-stars"> · 서비스 <b>${projects.length}</b></span></div>
   <div class="nav-spacer"></div>
   <div class="nav-links">
     <a href="#tour">Tour</a><a href="#board" class="nav-opt2">Board</a><a href="#work">Work</a><a href="#galaxy">Galaxy</a><a href="#stack" class="nav-opt">Stack</a>
@@ -243,10 +237,10 @@ const html = `<!doctype html>
 
 <main>
 
-<section class="board" id="board" aria-label="전체 저장소 한눈에 보기">
+<section class="board" id="board" aria-label="전체 서비스 한눈에 보기">
   <div class="board-head">
     <h2 class="sec-title"><span>01</span>Board</h2>
-    <p>공개 저장소 ${projects.length}개를 한 화면에 모았습니다. 타일을 누르면 바로 열리고, ‘자세히’는 아래 목록의 설명으로 갑니다.</p>
+    <p>서비스 ${projects.length}개를 한 화면에 모았습니다. 타일을 누르면 바로 열리고, ‘자세히’는 아래 목록의 설명으로 갑니다.</p>
   </div>
   <div class="board-stage">
     <div class="board-pivot" role="group" aria-label="분류">
@@ -291,7 +285,7 @@ const html = `<!doctype html>
   <h2 class="sec-title"><span>04</span>Stack</h2>
   <div class="stack-grid">
     <div class="stack-group">
-      <h3>Languages <small>GitHub 코드 비율</small></h3>
+      <h3>Languages <small>공개 저장소 코드 비율</small></h3>
       <ul class="langs">${langs.slice(0, 8).map(([k, v]) => {
         const pct = (v / langTotal) * 100;
         return `<li><span>${esc(k)}</span><span class="bar"><i style="--w:${pct.toFixed(1)}%"></i></span><em>${pct < 1 ? "<1" : pct.toFixed(0)}%</em></li>`;
@@ -322,7 +316,7 @@ const html = `<!doctype html>
 
 <footer class="foot">
   <span>© ${new Date().getFullYear()} ${esc(OWNER)}</span>
-  <span>저장소 정보는 GitHub에서 매일 자동으로 갱신됩니다 · 기준 ${ymd(snapshot.fetchedAt)}</span>
+  <span>모든 서비스는 Firebase Hosting에서 운영됩니다 · 기준 ${ymd(snapshot.fetchedAt)}</span>
 </footer>
 <script type="application/json" id="scene-data">${sceneJson}</script>
 <script src="assets/app.js" defer></script>
