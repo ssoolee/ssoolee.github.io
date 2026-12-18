@@ -797,7 +797,7 @@ function init() {
     shown = k;
     if (k < 1) { card.classList.remove("on"); return; }
     const p = P[k - 1];
-    const fold = D.on || narrowQ.matches;
+    const fold = (D.on && !D.auto) || narrowQ.matches;
     card.style.setProperty("--c", p.retired ? "#8d877b" : catColor(p.cat));
     card.classList.toggle("folded", fold);
     card.innerHTML = `
@@ -830,7 +830,7 @@ function init() {
   }
   F.off = new THREE.Vector3(); // 직접 몰다 내린 자리에서 항로로 돌아가는 차이 (점점 줄어든다)
   // 걷기 중 배 몰기: call(배 부르기) → open → board(타기) → cast(발판 올림) → drive → park(대기) → land → off(내리기)
-  const D = { on: false, phase: "", dock: -1, ref: 0, near: -1, canBoard: -1, parkedAt: -1, v: 0, free: false, pos: new THREE.Vector3(), park: null, walk: null };
+  const D = { on: false, auto: false, hold: 0, phase: "", dock: -1, ref: 0, near: -1, canBoard: -1, parkedAt: -1, v: 0, free: false, pos: new THREE.Vector3(), park: null, walk: null };
   const ferryPos = new THREE.Vector3(), lastFerryPos = new THREE.Vector3();
   pathPt(F.t, lastFerryPos);
 
@@ -1108,6 +1108,37 @@ function init() {
   addEventListener("keyup", (e) => keys.delete(e.code));
   addEventListener("blur", () => keys.clear());
 
+  // 양평환경선을 누르면 운항 예정 안내를 3초 보여 준다
+  const ferryToast = document.createElement("div");
+  ferryToast.className = "ferry-toast";
+  ferryToast.setAttribute("role", "status");
+  (tour.querySelector(".tour-stage") || tour).append(ferryToast);
+  let toastTimer = 0;
+  function showFerryToast() {
+    ferryToast.textContent = "‘양평 환경교육선’은 2027년 말 시범 운영을 거쳐 2028년 3월 정식 운항(개통)할 예정입니다";
+    ferryToast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => ferryToast.classList.remove("show"), 3000);
+  }
+  const ray = new THREE.Raycaster(), rayP = new THREE.Vector2();
+  function hitFerry(e) {
+    const r = canvas.getBoundingClientRect();
+    rayP.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(rayP, camera);
+    return ray.intersectObject(ferry.root, true).length > 0;
+  }
+  let press = null, hoverAt = 0;
+  canvas.addEventListener("pointerdown", (e) => { press = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  canvas.addEventListener("pointerup", (e) => {
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8 && performance.now() - press.t < 600 && hitFerry(e)) showFerryToast();
+    press = null;
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse" || e.buttons || performance.now() - hoverAt < 120) return;
+    hoverAt = performance.now();
+    canvas.style.cursor = hitFerry(e) ? "pointer" : "";
+  });
+
   let drag = null;
   canvas.addEventListener("pointerdown", (e) => {
     if (!walking) return;
@@ -1250,6 +1281,7 @@ function init() {
     D.phase = "";
     D.walk = null;
     html.classList.remove("driving");
+    setAuto(false);
     updateDirHint(false);
     landBtn?.classList.remove("show");
     shown = -1;
@@ -1259,6 +1291,7 @@ function init() {
   function boardOrLand() {
     if (!walking) return;
     if (!D.on && D.canBoard >= 0) startBoard(D.canBoard);
+    else if (D.on && D.phase === "hold") { setAuto(false); D.free = false; F.gangWant = 1; D.phase = "land"; }
     else if (D.on && D.phase === "drive") {
       if (D.near >= 0) { startPark(D.near); return; }
       let best = 0, bd = Infinity;
@@ -1268,9 +1301,43 @@ function init() {
       landBtn?.classList.remove("show");
     }
   }
+  // 자동 주행: (안 탔으면 가까운 선착장에서 타는 것부터) 다음 집으로 곧장 가서 3초 보여 주고, 끝 집 다음엔 처음으로 돈다
+  const pilotBtn = tour.querySelector(".auto-btn");
+  function setAuto(on) {
+    D.auto = on;
+    html.classList.toggle("autopilot", on);
+    if (pilotBtn) { pilotBtn.setAttribute("aria-pressed", String(on)); pilotBtn.textContent = on ? "■ 자동 주행 멈추기" : "🧭 자동 주행"; }
+    if (!on && D.phase === "cruise") D.phase = "drive";
+    if (!on && D.phase === "hold") { D.free = true; D.pos.copy(ferryPos); D.v = 0; D.phase = "drive"; }
+    shown = -1;
+  }
+  function autoNext() {
+    D.dock = (D.dock + 1) % docks.length;
+    D.free = true; D.pos.copy(ferryPos); D.v = 0;
+    D.phase = "cruise";
+    shown = -1;
+  }
+  function toggleAuto() {
+    if (!walking) return;
+    if (D.auto) { setAuto(false); return; }
+    setAuto(true);
+    if (D.on) {
+      if (D.phase === "drive") { D.dock = D.near >= 0 ? D.near : D.ref; autoNext(); }
+      return; // 타는 중(call·open·board·cast)이면 다 탄 뒤에 출발한다
+    }
+    // 걷는 중: 가장 가까운 선착장 앞에서 배를 타는 것부터 시작
+    let best = D.canBoard;
+    if (best < 0) {
+      let bd = Infinity;
+      docks.forEach((d, i) => { const dd = (d.stand.x - player.position.x) ** 2 + (d.stand.z - player.position.z) ** 2; if (dd < bd) { bd = dd; best = i; } });
+      player.position.set(docks[best].stand.x, 0, docks[best].stand.z);
+    }
+    startBoard(best);
+  }
+  pilotBtn?.addEventListener("click", toggleAuto);
   function cruiseBoat(dt) {
     // 조종하면 자동 운항을 그만두고 다시 직접 몬다
-    if (Math.hypot(joyV.x, joyV.y) > 0.25 || ["KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].some((k) => keys.has(k))) { D.phase = "drive"; return; }
+    if (Math.hypot(joyV.x, joyV.y) > 0.25 || ["KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].some((k) => keys.has(k))) { setAuto(false); D.phase = "drive"; return; }
     const q = dockGate(D.dock);
     let tx = q.x, tz = q.z;
     // 섬이 가로막으면 섬 옆을 돌아가는 점을 먼저 겨눈다
@@ -1354,9 +1421,12 @@ function init() {
         D.free = false;
         F.t = a.t; F.off.set(0, 0, 0); F.sail = null;
         F.side = sideToward(docks[D.dock].n);
-        F.gangWant = 1;
-        D.phase = "land";
+        if (D.auto) { D.phase = "hold"; D.hold = reduceMotion ? 1.5 : 3; shown = -1; } // 3초 동안 그 집을 보여 준다
+        else { F.gangWant = 1; D.phase = "land"; }
       }
+    } else if (D.phase === "hold") {
+      D.hold -= dt;
+      if (D.hold <= 0) autoNext();
     } else if (D.phase === "call" && !F.sail) {
       F.side = sideToward(docks[D.dock].n);
       F.gangWant = 1;
@@ -1390,9 +1460,9 @@ function init() {
         break;
       case "cast":
         onDeck();
-        if (F.gang < 0.03) { D.free = true; D.pos.copy(ferryPos); D.v = 0; D.phase = "drive"; shown = -1; }
+        if (F.gang < 0.03) { D.free = true; D.pos.copy(ferryPos); D.v = 0; D.phase = "drive"; shown = -1; if (D.auto) autoNext(); }
         break;
-      case "drive": case "cruise": case "park":
+      case "drive": case "cruise": case "park": case "hold":
         onDeck();
         break;
       case "land":
@@ -1407,7 +1477,7 @@ function init() {
     animatePerson(player, pSpd, dt, time);
 
     // 카메라: 배 위에서는 배 뒤에서 따라가고(끌면 돌려 볼 수 있다), 걸을 때는 평안이를 따라간다
-    const onBoat = D.phase === "cast" || D.phase === "drive" || D.phase === "cruise" || D.phase === "park" || D.phase === "land";
+    const onBoat = D.phase === "cast" || D.phase === "drive" || D.phase === "cruise" || D.phase === "hold" || D.phase === "park" || D.phase === "land";
     // 휴대폰은 하늘에서 비스듬히 내려다본다: 호수가 넓게 보여 물가·선착장을 보며 몰기 쉽다
     const sky = onBoat && touchQ.matches;
     const tgt = onBoat ? ferryPos : p;
@@ -1436,7 +1506,8 @@ function init() {
     landBtn?.classList.toggle("show", D.phase === "drive");
     if (landTxt && landNear !== near >= 0) { landNear = near >= 0; landTxt.textContent = landNear ? "⚓ 여기서 내리기" : touchQ.matches ? "⚓ 가서 내리기" : "⚓ 가까운 선착장에서 내리기"; }
     if (near >= 0) D.ref = near;
-    updateDirHint(D.phase === "drive" || D.phase === "cruise");
+    updateDirHint(D.phase === "drive" || D.phase === "cruise" || D.phase === "hold");
+    if (D.phase === "hold") D.ref = D.dock;
     return D.phase === "drive" ? near + 1 : D.dock + 1;
   }
 

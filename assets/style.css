@@ -399,6 +399,27 @@ html.driving .wh-key, html.driving .wh-touch { display: none !important; }
   .drive-btn { left: auto; right: var(--pad); bottom: 40px; transform: none; animation: none; white-space: nowrap; }
 }
 
+/* 양평환경선을 누르면 뜨는 운항 예정 안내 (3초) */
+.ferry-toast {
+  position: absolute; left: 50%; top: 96px; z-index: 6; transform: translate(-50%, -8px);
+  width: max-content; max-width: min(560px, calc(100% - 32px)); text-align: center; text-wrap: balance;
+  font: 600 15px/1.55 var(--sans); padding: 12px 20px; border-radius: 14px; pointer-events: none;
+  color: #fff; background: rgba(20, 60, 45, .9); box-shadow: 0 14px 34px -14px rgba(0,0,0,.55);
+  opacity: 0; transition: opacity .3s, transform .3s;
+}
+.ferry-toast.show { opacity: 1; transform: translate(-50%, 0); }
+@media (max-width: 760px) { .ferry-toast { top: 38%; font-size: 14px; } }
+
+/* 자동 주행: 집집마다 3초씩 들르며 호수를 돈다 */
+.auto-btn {
+  display: none; position: absolute; top: 60px; right: var(--pad); font: 600 13.5px var(--sans); cursor: pointer; pointer-events: auto;
+  padding: 9px 16px; border-radius: 999px; border: 1px solid var(--accent); background: var(--bg); color: var(--accent);
+}
+html.walking .auto-btn { display: inline-flex; }
+.auto-btn[aria-pressed="true"] { background: var(--accent); color: #fff; }
+html.autopilot .land-btn, html.autopilot .board-btn { display: none !important; }
+@media (pointer: coarse), (max-width: 760px) { .auto-btn { top: auto; bottom: 100px; } }
+
 /* 배 몰기: 조이스틱 둘레에 이전·다음 저장소 쪽 방향 표시 */
 .dir-hint {
   display: none; position: absolute; left: 24px; bottom: 28px; width: 124px; height: 124px; border-radius: 50%;
