@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { DATA, catColor, reduceMotion, darkQuery, hasWebGL, rng, badgeTexture, whenVisible } from "./scene-common.js";
 import { makePerson, makePyeongani, makeRing, animatePerson, makeAnimal, animateAnimal, makeRider, animateRider } from "./characters.js";
 import { makeFerry, FERRY } from "./ferry.js";
-import { makeAirship } from "./airship.js";
+import { makeBannerPlanes } from "./planes.js";
 
 const tour = document.getElementById("tour");
 const canvas = document.getElementById("tour-canvas");
@@ -799,8 +799,8 @@ function init() {
   loaf(2, 0.62, BOARD.x - 3.5 * Math.cos(BOARD.rot), BOARD.y + BOARD.h + 0.25, BOARD.z + 3.5 * Math.sin(BOARD.rot), 0.3);
 
   // 산 너머에서 웅크리고 졸고 있는 아주 큰 고양이
-  // ---------- 하늘: 축하 현수막을 끌고 뒷산(큰 고양이 앞 능선) 위를 오가는 비행선 ----------
-  const airship = makeAirship({ text: "축 AI경진대회 우수상", font: FONT });
+  // ---------- 하늘: 축하 현수막을 끌고 뒷산(큰 고양이 앞 능선) 위를 오가는 노란·빨간 경비행기 ----------
+  const airship = makeBannerPlanes({ text: "축 AI경진대회 우수상", font: FONT });
   // 산은 멀어서 크게 키우고, 능선·고양이처럼 안개에 묻히지 않게 한다
   airship.root.scale.setScalar(1.25);
   airship.root.traverse((m) => { if (m.material) m.material.fog = false; });
@@ -909,7 +909,7 @@ function init() {
     const body = paw.parent;
     body.updateWorldMatrix(true, false);
     const s = airship.root.position;
-    body.worldToLocal(pawHit.set(s.x + 5, s.y + 7, s.z - 2)); // 선체 윗등을 위에서 툭 (앞발이 선체에 가리지 않게)
+    body.worldToLocal(pawHit.set(s.x + 5, s.y + 3, s.z - 2)); // 노란 비행기 윗날개를 위에서 툭 (앞발이 동체에 가리지 않게)
     body.worldToLocal(pawUp.set(s.x + 28, s.y + 12, s.z - 22)); // 머리 오른쪽 옆으로 들어야 머리에 가리지 않는다
     if (reach <= 1) pawAim.lerpVectors(pawRest, pawUp, reach);
     else pawAim.lerpVectors(pawUp, pawHit, reach - 1);
