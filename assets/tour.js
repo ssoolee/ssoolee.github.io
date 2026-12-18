@@ -5,6 +5,7 @@ import { DATA, catColor, reduceMotion, darkQuery, hasWebGL, rng, badgeTexture, w
 import { makePerson, makePyeongani, makeRing, animatePerson, makeAnimal, animateAnimal, makeRider, animateRider } from "./characters.js";
 import { makeFerry, FERRY } from "./ferry.js";
 import { makeBannerPlanes } from "./planes.js";
+import { makeAirshow } from "./airshow.js";
 
 const tour = document.getElementById("tour");
 const canvas = document.getElementById("tour-canvas");
@@ -842,6 +843,16 @@ function init() {
     const curv = (A * B) / Math.pow(tx * tx + tz * tz, 1.5) * 40; // 굽을수록 더 기운다
     airship.update(time, dt, Math.min(1, curv));
   }
+  // ---------- 에어쇼: 90초마다 곡예 비행기 세 대가 색 연기로 루프·배럴 롤·하트·큐피드 화살을 그린다 ----------
+  const airshow = makeAirshow();
+  airshow.root.traverse((m) => { if (m.material) m.material.fog = false; });
+  scene.add(airshow.root);
+  function updateAirshow(dt) {
+    const narrow = camera.aspect < 1; // 세로 화면은 좁게, 오른쪽으로
+    airshow.root.position.set(narrow ? 8 : -26, narrow ? 52 : 16, -110);
+    airshow.root.scale.setScalar(narrow ? 0.6 : 0.7);
+    airshow.update(reduceMotion ? 0 : dt);
+  }
   const ridgeMats = [];
   const giant = (() => {
     const w = new THREE.Group(), c = makeAnimal("cat", 8);
@@ -986,6 +997,7 @@ function init() {
     stars.visible = t.stars;
     ferry.setNight(dark);
     airship.setNight(dark);
+    airshow.setNight(dark);
     renderer.toneMappingExposure = t.exp;
   }
   applyTheme(darkQuery.matches);
@@ -1918,6 +1930,7 @@ function init() {
     updateNpcs(dt);
     flowSign(time);
     updateAirship(dt);
+    updateAirshow(dt);
     updateCats(dt);
 
     sprites.forEach((s, i) => {

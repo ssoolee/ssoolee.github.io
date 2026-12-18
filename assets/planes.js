@@ -6,7 +6,7 @@ import * as THREE from "three";
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.2, flatShading: true, ...o });
 
 /** 날개가 위에 붙은 작은 프로펠러 비행기 한 대. 길이 약 12(코 +6.5 ~ 꼬리 -6). */
-function makePlane({ body, trim }) {
+export function makePlane({ body, trim }) {
   const g = new THREE.Group();
   const shade = (m) => { m.castShadow = true; return m; };
   const bodyM = M(body), trimM = M(trim), dark = M("#2b2e33");
