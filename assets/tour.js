@@ -1229,25 +1229,30 @@ function init() {
   let landNear = null;
   // 조이스틱 둘레 방향 표시: 마지막에 들른(탄) 선착장 기준 이전·다음 저장소가 화면에서 어느 쪽인지
   const dirHint = tour.querySelector(".dir-hint");
-  const dhEls = dirHint ? [[dirHint.querySelector(".dh-prev"), -1, "이전"], [dirHint.querySelector(".dh-next"), 1, "다음"]] : [];
-  const dhKey = [];
+  const dhEls = dirHint ? [
+    { tri: dirHint.querySelector(".dh-prev"), lab: dirHint.querySelector(".dhl-prev"), step: -1, word: "이전", key: -2, w: 0 },
+    { tri: dirHint.querySelector(".dh-next"), lab: dirHint.querySelector(".dhl-next"), step: 1, word: "다음", key: -2, w: 0 },
+  ] : [];
   function updateDirHint(on) {
     if (!dirHint) return;
     dirHint.classList.toggle("show", on);
     if (!on) return;
     const camF = Math.atan2(lookCur.x - camera.position.x, lookCur.z - camera.position.z); // 화면 위쪽이 가리키는 방향
-    dhEls.forEach(([el, step, word], k) => {
-      const j = D.ref + step;
-      if (j < 0 || j >= docks.length) { el.hidden = true; return; }
-      el.hidden = false;
-      const q = pathPt(docks[j].t);
-      const rel = wrapPi(Math.atan2(q.x - ferryPos.x, q.z - ferryPos.z) - camF); // +면 화면 왼쪽
-      el.style.setProperty("--a", `${(-rel * 180) / Math.PI}deg`);
-      if (dhKey[k] !== j) {
-        dhKey[k] = j;
-        el.style.setProperty("--c", P[j].retired ? "#8d877b" : catColor(P[j].cat));
-        el.firstChild.textContent = step < 0 ? `◀ ${word} ${P[j].num}` : `${word} ${P[j].num} ▶`;
+    dhEls.forEach((h) => {
+      const j = D.ref + h.step;
+      const off = j < 0 || j >= docks.length;
+      h.tri.hidden = h.lab.hidden = off;
+      if (off) return;
+      if (h.key !== j) {
+        h.key = j;
+        const c = P[j].retired ? "#8d877b" : catColor(P[j].cat);
+        h.tri.style.setProperty("--c", c);
+        h.lab.style.setProperty("--c", c);
+        h.lab.innerHTML = `<i class="tri"></i>${h.word} ${esc(P[j].num)} ${esc(P[j].title)}`;
       }
+      const q = pathPt(docks[j].t);
+      const a = -wrapPi(Math.atan2(q.x - ferryPos.x, q.z - ferryPos.z) - camF); // 화면에서 시계 방향 각도
+      h.tri.style.setProperty("--a", `${(a * 180) / Math.PI}deg`);
     });
   }
   function startBoard(i) {

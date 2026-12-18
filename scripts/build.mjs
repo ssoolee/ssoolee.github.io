@@ -236,7 +236,7 @@ const html = `<!doctype html>
         <button class="drive-btn board-btn" type="button">🚢 배 타기 <kbd>E</kbd></button>
         <button class="drive-btn land-btn" type="button"><span>⚓ 여기서 내리기</span> <kbd>E</kbd></button>
         <div class="joy" aria-hidden="true"><i></i></div>
-        <div class="dir-hint" aria-hidden="true"><b class="dh dh-prev"><span></span></b><b class="dh dh-next"><span></span></b></div>
+        <div class="dir-hint" aria-hidden="true"><b class="dh dh-prev"></b><b class="dh dh-next"></b><p class="dh-key"><span class="dhl dhl-next"></span><span class="dhl dhl-prev"></span></p></div>
       </div>
       <div class="npc-bubble" aria-live="polite"></div>
       <p class="tour-hint">스크롤하면 마을을 둘러봅니다</p>

@@ -420,25 +420,37 @@ html.walking .auto-btn { display: inline-flex; }
 html.autopilot .land-btn, html.autopilot .board-btn { display: none !important; }
 @media (pointer: coarse), (max-width: 760px) { .auto-btn { top: auto; bottom: 100px; } }
 
-/* 배 몰기: 조이스틱 둘레에 이전·다음 저장소 쪽 방향 표시 */
+/* 배 몰기: 조이스틱 바깥 둘레의 삼각형이 이전·다음 저장소 쪽을 가리킨다 (몰면서 실시간으로 돈다) */
 .dir-hint {
   display: none; position: absolute; left: 24px; bottom: 28px; width: 124px; height: 124px; border-radius: 50%;
   pointer-events: none; border: 2px dashed color-mix(in srgb, var(--bg) 70%, transparent);
 }
 html.driving .dir-hint.show { display: block; }
-.dh { position: absolute; inset: -26px; transform: rotate(var(--a, 0deg)); transition: transform .12s linear; }
-.dh[hidden] { display: none; }
-.dh span {
-  position: absolute; left: 50%; top: 0; transform: translateX(-50%) rotate(calc(-1 * var(--a, 0deg)));
-  font: 700 11px/1 var(--mono); white-space: nowrap; padding: 5px 7px; border-radius: 999px; color: #fff;
-  background: var(--c, var(--accent)); box-shadow: 0 4px 10px -4px rgba(0,0,0,.5);
+@media (pointer: coarse) { html.driving .dir-hint { border-color: transparent; } } /* 조이스틱 고리가 이미 있다 */
+.dh { position: absolute; inset: -2px; transform: rotate(var(--a, 0deg)); }
+.dh::before { /* 고리 바깥에 붙은 삼각형, 꼭짓점이 바깥(그 선착장 쪽)을 향한다 */
+  content: ""; position: absolute; left: 50%; top: -19px; margin-left: -11px;
+  border-left: 11px solid transparent; border-right: 11px solid transparent; border-bottom: 18px solid var(--c, var(--accent));
+  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 2px 3px rgba(0,0,0,.35));
 }
-.dh::before { /* 고리 위 작은 화살촉 */
-  content: ""; position: absolute; left: 50%; top: 22px; margin-left: -6px;
-  border: 6px solid transparent; border-bottom: 9px solid var(--c, var(--accent)); border-top: 0;
+.dh-prev::after { /* 이전은 속이 빈 삼각형 */
+  content: ""; position: absolute; left: 50%; top: -12px; margin-left: -6px;
+  border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 9px solid #fff;
 }
-.dh-prev span { opacity: .82; }
-@media (pointer: fine) { .dir-hint { left: 40px; bottom: 44px; } }
+.dh[hidden], .dhl[hidden] { display: none; }
+.dh-key { /* 조이스틱 위: 어느 삼각형이 어느 저장소인지 */
+  position: absolute; left: 0; bottom: calc(100% + 26px); margin: 0; display: flex; flex-direction: column; gap: 5px; align-items: flex-start;
+}
+.dhl {
+  display: inline-flex; align-items: center; gap: 6px; font: 700 11px/1 var(--mono); white-space: nowrap;
+  padding: 5px 9px 5px 7px; border-radius: 999px; color: var(--ink); background: color-mix(in srgb, var(--bg) 88%, transparent);
+  box-shadow: 0 4px 10px -5px rgba(0,0,0,.45);
+}
+.dhl { max-width: calc(100vw - 48px); overflow: hidden; text-overflow: ellipsis; }
+.dhl .tri { position: relative; flex: none; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 11px solid var(--c, var(--accent)); }
+.dhl-prev .tri::after { content: ""; position: absolute; left: -4px; top: 4px; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 6px solid #fff; }
+@media (pointer: coarse) { html.driving .walk-help { bottom: 236px; } }
+@media (pointer: fine) { .dir-hint { left: 34px; bottom: 40px; } }
 
 /* ================= 직접 걷기 ================= */
 .walk-btn, .walk-ui, .npc-bubble { display: none; }
