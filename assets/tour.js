@@ -6,6 +6,7 @@ import { makePerson, makePyeongani, makeRing, animatePerson, makeAnimal, animate
 import { makeFerry, FERRY } from "./ferry.js";
 import { makeBannerPlanes } from "./planes.js";
 import { makeAirshow } from "./airshow.js";
+import { makeDroneShow } from "./drones.js";
 
 const tour = document.getElementById("tour");
 const canvas = document.getElementById("tour-canvas");
@@ -847,11 +848,19 @@ function init() {
   const airshow = makeAirshow();
   airshow.root.traverse((m) => { if (m.material) m.material.fog = false; });
   scene.add(airshow.root);
+  // 밤에는 비행기 대신 같은 하늘에서 드론 50대가 빛 커튼·하트·별·무지개 고리를 만든다
+  const drones = makeDroneShow();
+  scene.add(drones.root);
+  let night = false;
   function updateAirshow(dt) {
-    const narrow = camera.aspect < 1; // 세로 화면은 좁게, 오른쪽으로
-    airshow.root.position.set(narrow ? 8 : -26, narrow ? 52 : 16, -110);
-    airshow.root.scale.setScalar(narrow ? 0.6 : 0.7);
-    airshow.update(reduceMotion ? 0 : dt);
+    const narrow = camera.aspect < 1; // 세로 화면은 제목 위 하늘로
+    for (const r of [airshow.root, drones.root]) {
+      r.position.set(narrow ? 8 : -26, narrow ? 52 : 16, -110);
+      r.scale.setScalar(narrow ? 0.6 : 0.7);
+    }
+    airshow.root.visible = !night;
+    if (!night) airshow.update(reduceMotion ? 0 : dt);
+    drones.update(reduceMotion ? 0 : dt, night);
   }
   const ridgeMats = [];
   const giant = (() => {
@@ -983,6 +992,7 @@ function init() {
       pine: "#1e3a28", round: "#29472f", hemi: ["#8a9ce0", "#2b2a22", 1.35], sun: ["#b8c6ff", 1.4], win: "#ffd27e", winI: 2.4, bulbI: 3, cloud: "#36405a", stars: true, exp: 1.25, neon: 40 },
   };
   function applyTheme(dark) {
+    night = dark;
     const t = dark ? THEMES.night : THEMES.day;
     scene.background.set(t.sky);
     scene.fog.color.set(t.fog);
@@ -1000,8 +1010,11 @@ function init() {
     airshow.setNight(dark);
     renderer.toneMappingExposure = t.exp;
   }
-  applyTheme(darkQuery.matches);
-  darkQuery.addEventListener("change", (e) => applyTheme(e.matches));
+  // 야간 모드: 위쪽 🌙/☀️ 단추로 고른 값(html data-theme)이 있으면 그것, 없으면 시스템 설정
+  const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === "dark" : darkQuery.matches; };
+  applyTheme(isDark());
+  darkQuery.addEventListener("change", () => applyTheme(isDark()));
+  addEventListener("themechange", () => applyTheme(isDark()));
 
   // ---------- 카메라 경로: 정문 → 타원 한 바퀴 ----------
   // 집마다 호수 위에서 선착장·평안이·집을 함께 내려다본다 (배 투어와 스크롤 투어가 같은 시점)

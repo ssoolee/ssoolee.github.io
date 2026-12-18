@@ -14,8 +14,9 @@
   --max: 1180px;
   color-scheme: light dark;
 }
+/* 야간 모드: 시스템 설정을 따르되, 위쪽 🌙/☀️ 단추로 고르면 그쪽(data-theme)을 따른다 */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #14130f;
     --bg-2: #1d1c17;
     --ink: #ece7db;
@@ -27,6 +28,19 @@
     --warn: #d4a35d;
   }
 }
+:root[data-theme="dark"] {
+  --bg: #14130f;
+  --bg-2: #1d1c17;
+  --ink: #ece7db;
+  --ink-2: #aaa496;
+  --ink-3: #777264;
+  --line: #2e2c25;
+  --accent: #7cc2a0;
+  --accent-ink: #14130f;
+  --warn: #d4a35d;
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 72px; }
@@ -61,6 +75,13 @@ a { color: inherit; }
 .nav-clock { font-family: var(--mono); font-size: 12.5px; color: var(--ink-3); white-space: nowrap; }
 .nav-clock b { color: var(--ink-2); font-weight: 500; }
 .nav-spacer { flex: 1; }
+.theme-btn {
+  flex: none; width: 34px; height: 34px; border-radius: 50%;
+  border: 1px solid var(--line); background: var(--bg-2); color: var(--ink);
+  font-size: 16px; line-height: 1; cursor: pointer; display: grid; place-items: center;
+  transition: transform .25s, background .2s;
+}
+.theme-btn:hover { transform: rotate(-18deg) scale(1.08); }
 .nav-links { display: flex; gap: 20px; }
 .nav-links a { text-decoration: none; color: var(--ink-2); transition: color .2s; }
 .nav-links a:hover { color: var(--ink); }

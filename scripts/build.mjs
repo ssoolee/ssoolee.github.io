@@ -194,7 +194,7 @@ const html = `<!doctype html>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="assets/style.css">
-<script>document.documentElement.classList.add("js")</script>
+<script>document.documentElement.classList.add("js");try{var t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 </head>
 <body>
@@ -207,6 +207,7 @@ const html = `<!doctype html>
     <a href="#tour">Tour</a><a href="#board" class="nav-opt2">Board</a><a href="#work">Work</a><a href="#galaxy">Galaxy</a><a href="#stack" class="nav-opt">Stack</a>
     <a href="https://github.com/${OWNER}" target="_blank" rel="noopener">GitHub ↗</a>
   </div>
+  <button class="theme-btn" id="theme-btn" type="button" aria-label="야간 모드" aria-pressed="false" title="야간 모드">🌙</button>
 </div></nav>
 
 <section class="tour" id="tour" aria-label="양평 마을 둘러보기" style="--stops:${projects.length}">

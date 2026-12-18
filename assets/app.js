@@ -1,6 +1,30 @@
 (() => {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  // 야간 모드 단추: 고른 쪽을 기억하고, 마을(tour.js)에는 themechange로 알린다
+  const sysDark = matchMedia("(prefers-color-scheme: dark)");
+  const root = document.documentElement;
+  const isDark = () => (root.dataset.theme ? root.dataset.theme === "dark" : sysDark.matches);
+  const themeBtn = document.getElementById("theme-btn");
+  const paintBtn = () => {
+    if (!themeBtn) return;
+    const d = isDark();
+    themeBtn.textContent = d ? "☀️" : "🌙";
+    themeBtn.setAttribute("aria-pressed", String(d));
+    const label = d ? "주간 모드로" : "야간 모드로";
+    themeBtn.title = label;
+    themeBtn.setAttribute("aria-label", label);
+  };
+  themeBtn?.addEventListener("click", () => {
+    const next = isDark() ? "light" : "dark";
+    root.dataset.theme = next;
+    try { localStorage.setItem("theme", next); } catch {}
+    paintBtn();
+    dispatchEvent(new Event("themechange"));
+  });
+  sysDark.addEventListener("change", paintBtn);
+  paintBtn();
+
   // 시계 (한국 시간)
   const clock = document.getElementById("clock");
   if (clock) {
