@@ -393,9 +393,31 @@ html.driving .wh-key, html.driving .wh-touch { display: none !important; }
 @media (pointer: fine) { html.driving .wh-dkey { display: inline; } }
 @media (pointer: coarse) {
   html.driving .wh-dtouch { display: inline; }
-  .drive-btn { left: auto; right: var(--pad); bottom: 40px; transform: none; animation: none; }
   .drive-btn kbd { display: none; }
 }
+@media (pointer: coarse), (max-width: 760px) {
+  .drive-btn { left: auto; right: var(--pad); bottom: 40px; transform: none; animation: none; white-space: nowrap; }
+}
+
+/* 배 몰기: 조이스틱 둘레에 이전·다음 저장소 쪽 방향 표시 */
+.dir-hint {
+  display: none; position: absolute; left: 24px; bottom: 28px; width: 124px; height: 124px; border-radius: 50%;
+  pointer-events: none; border: 2px dashed color-mix(in srgb, var(--bg) 70%, transparent);
+}
+html.driving .dir-hint.show { display: block; }
+.dh { position: absolute; inset: -26px; transform: rotate(var(--a, 0deg)); transition: transform .12s linear; }
+.dh[hidden] { display: none; }
+.dh span {
+  position: absolute; left: 50%; top: 0; transform: translateX(-50%) rotate(calc(-1 * var(--a, 0deg)));
+  font: 700 11px/1 var(--mono); white-space: nowrap; padding: 5px 7px; border-radius: 999px; color: #fff;
+  background: var(--c, var(--accent)); box-shadow: 0 4px 10px -4px rgba(0,0,0,.5);
+}
+.dh::before { /* 고리 위 작은 화살촉 */
+  content: ""; position: absolute; left: 50%; top: 22px; margin-left: -6px;
+  border: 6px solid transparent; border-bottom: 9px solid var(--c, var(--accent)); border-top: 0;
+}
+.dh-prev span { opacity: .82; }
+@media (pointer: fine) { .dir-hint { left: 40px; bottom: 44px; } }
 
 /* ================= 직접 걷기 ================= */
 .walk-btn, .walk-ui, .npc-bubble { display: none; }
