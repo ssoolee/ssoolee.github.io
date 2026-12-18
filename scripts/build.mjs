@@ -230,8 +230,10 @@ const html = `<!doctype html>
       </div>
       <button class="walk-btn walk-fab" type="button">평안이와 걷기</button>
       <div class="walk-ui">
-        <p class="walk-help"><span class="wh-key">WASD·방향키 걷기 · Shift 달리기 · 끌어서 시점 · 휠 거리 · Esc 나가기</span><span class="wh-touch">조이스틱으로 걷기 · 화면을 끌어 시점 돌리기</span></p>
+        <p class="walk-help"><span class="wh-key">WASD·방향키 걷기 · Shift 달리기 · 끌어서 시점 · 휠 거리 · Esc 나가기</span><span class="wh-touch">조이스틱으로 걷기 · 화면을 끌어 시점 돌리기</span><span class="wh-dkey">W·↑ 앞으로 · S·↓ 뒤로 · A·D 방향 · Shift 빠르게 · 끌어서 시점 · Esc 나가기</span><span class="wh-dtouch">조이스틱 위아래로 속도 · 좌우로 방향</span></p>
         <button class="walk-exit" type="button">✕ 걷기 끝내기</button>
+        <button class="drive-btn board-btn" type="button">🚢 배 타기 <kbd>E</kbd></button>
+        <button class="drive-btn land-btn" type="button">⚓ 여기서 내리기 <kbd>E</kbd></button>
         <div class="joy" aria-hidden="true"><i></i></div>
       </div>
       <div class="npc-bubble" aria-live="polite"></div>

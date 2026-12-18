@@ -364,6 +364,39 @@ html.ferrying .tour .hero, html.ferrying .tour-hint { display: none !important; 
   html.ferrying .tour-card { bottom: 104px; }
 }
 
+/* 안내 카드 접기: 제목을 누르면 설명이 펼쳐진다 (휴대폰·배 몰기) */
+.tc-toggle {
+  all: unset; display: block; cursor: pointer; pointer-events: auto;
+  font: inherit; letter-spacing: inherit; line-height: inherit; color: inherit;
+}
+.tc-toggle:focus-visible { outline: 2px solid var(--c, var(--accent)); outline-offset: 3px; border-radius: 6px; }
+.tc-title::after {
+  content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 10px; vertical-align: 4px;
+  border-right: 2px solid var(--ink-3); border-bottom: 2px solid var(--ink-3); transform: rotate(-135deg); transition: transform .25s;
+}
+.tour-card.folded .tc-title::after { transform: rotate(45deg); vertical-align: 7px; }
+.tour-card.folded .tc-body, .tour-card.folded h3 small { display: none; }
+.tour-card.folded h3 { margin-bottom: 0; }
+
+/* ================= 걷다가 배 타고 몰기 ================= */
+.drive-btn {
+  display: none; position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%);
+  align-items: center; gap: 10px; font: 700 15px var(--sans); cursor: pointer; pointer-events: auto;
+  padding: 12px 22px; border-radius: 999px; border: 0; background: var(--accent); color: #fff;
+  box-shadow: 0 10px 28px -10px rgba(0,0,0,.45); animation: driveIn .35s cubic-bezier(.2,.7,.2,1);
+}
+html.walking .drive-btn.show { display: inline-flex; }
+.drive-btn kbd { font: 500 11px var(--mono); padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,.22); }
+@keyframes driveIn { from { opacity: 0; transform: translate(-50%, 10px); } }
+.wh-dkey, .wh-dtouch { display: none; }
+html.driving .wh-key, html.driving .wh-touch { display: none !important; }
+@media (pointer: fine) { html.driving .wh-dkey { display: inline; } }
+@media (pointer: coarse) {
+  html.driving .wh-dtouch { display: inline; }
+  .drive-btn { left: auto; right: var(--pad); bottom: 40px; transform: none; animation: none; }
+  .drive-btn kbd { display: none; }
+}
+
 /* ================= 직접 걷기 ================= */
 .walk-btn, .walk-ui, .npc-bubble { display: none; }
 .tour.gl-ready .walk-btn { display: inline-flex; }

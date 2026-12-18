@@ -89,5 +89,5 @@
   // 주소에 #저장소이름 이 있으면 그 행을 열기
   const first = location.hash && decodeURIComponent(location.hash.slice(1));
   if (first && document.getElementById(first)?.classList.contains("work-row")) setTimeout(() => openProject(first), 50);
-  else if (rows[0]) setOpen(rows[0], true);
+  else if (rows[0] && !matchMedia("(max-width: 760px)").matches) setOpen(rows[0], true); // 휴대폰은 모두 접힌 채(제목만)로 시작
 })();

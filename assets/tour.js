@@ -739,7 +739,7 @@ function init() {
       scene.add(b);
     }
     const stand = new THREE.Vector3(sp.rx + sp.n.x * (ROAD_W / 2 + 0.7), 0, sp.rz + sp.n.y * (ROAD_W / 2 + 0.7));
-    return { t: sp.t, n, stand };
+    return { t: sp.t, n, stand, quay: q.position.clone().setY(0) };
   });
 
   // ---------- 낮/밤 ----------
@@ -789,20 +789,26 @@ function init() {
   const ease = (f) => { const a = Math.min(1, Math.max(0, (f - 0.2) / 0.6)); return a * a * (3 - 2 * a); };
 
   // ---------- 안내 카드 ----------
+  // 휴대폰과 배를 모는 중에는 제목만 먼저 보이고, 제목을 누르면 설명이 펼쳐진다
+  const narrowQ = matchMedia("(max-width: 760px)");
   let shown = -1;
   function showCard(k) {
     if (k === shown) return;
     shown = k;
     if (k < 1) { card.classList.remove("on"); return; }
     const p = P[k - 1];
+    const fold = D.on || narrowQ.matches;
     card.style.setProperty("--c", p.retired ? "#8d877b" : catColor(p.cat));
+    card.classList.toggle("folded", fold);
     card.innerHTML = `
       <div class="tc-top"><span class="tc-num">${p.num}</span><span class="tc-tag">${esc([p.label, p.catLabel, p.lang, p.retired ? "운영 중지" : p.url ? "Live" : ""].filter(Boolean).join(" · "))}</span></div>
-      <h3>${esc(p.title)}${p.ko ? `<small>${esc(p.ko)}</small>` : ""}</h3>
-      <p>${esc(p.desc)}</p>
-      <div class="tc-links">
-        ${p.url ? `<a class="cta" href="${esc(p.url)}" target="_blank" rel="noopener">열기 ↗</a>` : ""}
-        <a class="cta ghost" href="#${esc(p.repo)}">자세히 보기</a>
+      <h3><button class="tc-toggle" type="button" aria-expanded="${!fold}"><span class="tc-title">${esc(p.title)}</span>${p.ko ? `<small>${esc(p.ko)}</small>` : ""}</button></h3>
+      <div class="tc-body">
+        <p>${esc(p.desc)}</p>
+        <div class="tc-links">
+          ${p.url ? `<a class="cta" href="${esc(p.url)}" target="_blank" rel="noopener">열기 ↗</a>` : ""}
+          <a class="cta ghost" href="#${esc(p.repo)}">자세히 보기</a>
+        </div>
       </div>`;
     card.classList.remove("on");
     void card.offsetWidth;
@@ -822,11 +828,15 @@ function init() {
     const dir = Math.sign(wrapPi(docks[0].t - T_IDLE)) || 1; // 01번 집 쪽을 보고 떠 있다
     F.h = Math.atan2(-PA * Math.sin(T_IDLE) * dir, PB * Math.cos(T_IDLE) * dir);
   }
+  F.off = new THREE.Vector3(); // 직접 몰다 내린 자리에서 항로로 돌아가는 차이 (점점 줄어든다)
+  // 걷기 중 배 몰기: call(배 부르기) → open → board(타기) → cast(발판 올림) → drive → park(대기) → land → off(내리기)
+  const D = { on: false, phase: "", dock: -1, near: -1, canBoard: -1, parkedAt: -1, v: 0, free: false, pos: new THREE.Vector3(), park: null, walk: null };
   const ferryPos = new THREE.Vector3(), lastFerryPos = new THREE.Vector3();
   pathPt(F.t, lastFerryPos);
 
   function sailToT(target, slow = false) {
     const from = F.t, diff = target - from;
+    D.parkedAt = -1;
     const arc = Math.abs(diff) * pathSpeed(from + diff / 2);
     F.sail = { from, to: target, u: 0, dur: reduceMotion ? 0 : slow ? 1.5 + arc / 9 : 0.8 + arc / 34 };
   }
@@ -927,6 +937,9 @@ function init() {
   // 배와 평안이 움직이기. 지금 보여 줄 카드 번호(0이면 없음)를 돌려준다.
   function updateFerry(dt) {
     // 배
+    if (D.free) {
+      ferryPos.copy(D.pos);
+    } else {
     if (F.sail) {
       const s = F.sail;
       s.u = s.dur ? Math.min(1, s.u + dt / s.dur) : 1;
@@ -936,10 +949,12 @@ function init() {
       const want = Math.atan2(-PA * Math.sin(F.t) * dir, PB * Math.cos(F.t) * dir);
       F.h = reduceMotion ? want : lerpAngle(F.h, want, Math.min(1, dt * 5));
       if (s.u >= 1) F.sail = null;
-    } else if (!F.on && F.gang < 0.02 && Math.abs(wrapPi(T_IDLE - F.t)) > 0.002) {
-      sailToT(F.t + wrapPi(T_IDLE - F.t), true); // 투어가 끝나면 천천히 제자리로
+    } else if (!F.on && !walking && F.gang < 0.02 && Math.abs(wrapPi(T_IDLE - F.t)) > 0.002) {
+      sailToT(F.t + wrapPi(T_IDLE - F.t), true); // 투어·걷기가 끝나면 천천히 제자리로
     }
-    pathPt(F.t, ferryPos);
+    pathPt(F.t, ferryPos).add(F.off);
+    F.off.multiplyScalar(Math.exp(-dt * 0.9));
+    }
     F.speed = dt > 0 ? ferryPos.distanceTo(lastFerryPos) / dt : 0;
     lastFerryPos.copy(ferryPos);
     ferry.root.position.copy(ferryPos);
@@ -1043,6 +1058,15 @@ function init() {
   }
   function exitWalk() {
     if (!walking) return;
+    if (D.on) {
+      if (D.free) { // 호수 한가운데서 끝내면 가까운 항로로 천천히 돌아간다
+        F.t = Math.atan2(D.pos.z / PB, D.pos.x / PA);
+        F.off.copy(D.pos).sub(pathPt(F.t));
+        D.free = false;
+      }
+      endDrive();
+      F.gangWant = 0;
+    }
     walking = false;
     html.classList.remove("walking");
     keys.clear();
@@ -1059,6 +1083,12 @@ function init() {
   walkExit?.addEventListener("click", exitWalk);
   // 걷는 중 카드의 "자세히 보기"는 걷기를 끝내고 목록으로
   card.addEventListener("click", (e) => {
+    const tg = e.target.closest(".tc-toggle");
+    if (tg) {
+      const folded = card.classList.toggle("folded");
+      tg.setAttribute("aria-expanded", String(!folded));
+      return;
+    }
     const a = e.target.closest('a[href^="#"]');
     if (!a || !(walking || F.on)) return;
     e.preventDefault();
@@ -1071,6 +1101,7 @@ function init() {
   addEventListener("keydown", (e) => {
     if (!walking) return;
     if (e.code === "Escape") return exitWalk();
+    if (e.code === "KeyE" && !e.repeat) { boardOrLand(); e.preventDefault(); return; }
     if (MOVE.has(e.code)) { keys.add(e.code); e.preventDefault(); }
   });
   addEventListener("keyup", (e) => keys.delete(e.code));
@@ -1145,12 +1176,201 @@ function init() {
     lookCur.lerp(look, Math.min(1, dt * 10));
     camera.lookAt(lookCur);
 
+    // 선착장 앞이면 「배 타기」
+    let bq = -1, bb = 6 * 6;
+    docks.forEach((d, i) => { const dd = (d.quay.x - p.x) ** 2 + (d.quay.z - p.z) ** 2; if (dd < bb) { bb = dd; bq = i; } });
+    D.canBoard = bq;
+    boardBtn?.classList.toggle("show", bq >= 0);
+
     let best = -1, bd = 11 * 11;
     spots.forEach((sp, i) => {
       const d = (sp.x - p.x) ** 2 + (sp.z - p.z) ** 2;
       if (d < bd) { bd = d; best = i; }
     });
     return best + 1;
+  }
+
+  // ---------- 걷다가 배 타고 몰기 ----------
+  const boardBtn = tour.querySelector(".board-btn");
+  const landBtn = tour.querySelector(".land-btn");
+  function startBoard(i) {
+    D.on = true;
+    D.dock = i;
+    D.v = 0;
+    D.walk = null;
+    html.classList.add("driving");
+    boardBtn?.classList.remove("show");
+    pSpeed = 0;
+    shown = -1;
+    if (D.parkedAt === i && !F.sail) { F.gangWant = 1; D.phase = "open"; } // 배가 이미 여기 서 있다
+    else { sailToDock(i); D.phase = "call"; }
+  }
+  function startPark(i) {
+    const d = docks[i];
+    const T = new THREE.Vector3(-PA * Math.sin(d.t), 0, PB * Math.cos(d.t)).normalize();
+    const sgn = Math.sin(F.h) * T.x + Math.cos(F.h) * T.z >= 0 ? 1 : -1; // 지금 바라보는 쪽으로 대기
+    const t = d.t + (sgn * -FERRY.standZ) / pathSpeed(d.t);
+    const p1 = pathPt(t);
+    D.park = { p0: D.pos.clone(), p1, h0: F.h, h1: Math.atan2(T.x * sgn, T.z * sgn), t, u: 0, dur: reduceMotion ? 0 : 0.6 + D.pos.distanceTo(p1) / 12 };
+    D.v = 0;
+    D.dock = i;
+    D.phase = "park";
+    landBtn?.classList.remove("show");
+  }
+  function endDrive() {
+    D.on = false;
+    D.free = false;
+    D.phase = "";
+    D.walk = null;
+    html.classList.remove("driving");
+    landBtn?.classList.remove("show");
+    shown = -1;
+  }
+  function boardOrLand() {
+    if (!walking) return;
+    if (!D.on && D.canBoard >= 0) startBoard(D.canBoard);
+    else if (D.on && D.phase === "drive" && D.near >= 0) startPark(D.near);
+  }
+  boardBtn?.addEventListener("click", boardOrLand);
+  landBtn?.addEventListener("click", boardOrLand);
+  const sideToward = (n) => (Math.cos(F.h) * n.x - Math.sin(F.h) * n.z >= 0 ? 1 : -1);
+
+  // 배 모서리(앞·뒤·옆)가 물가를 넘거나 섬에 닿으면 안쪽으로 밀어낸다. 닿았으면 true.
+  const HULL_PTS = [[9.4, 0], [-9, 0], [0, 3.4], [0, -3.4], [6, 3.3], [6, -3.3], [-8.5, 3.3], [-8.5, -3.3]];
+  const SA = LAKE_A + 0.3, SB = LAKE_B + 0.3;
+  function pushOut(p, h) {
+    let hit = false;
+    for (let it = 0; it < 4; it++) {
+      const fx = Math.sin(h), fz = Math.cos(h), rx = Math.cos(h), rz = -Math.sin(h);
+      let px0 = 0, pz0 = 0, any = false;
+      for (const [a, b] of HULL_PTS) {
+        const x = p.x + fx * a + rx * b, z = p.z + fz * a + rz * b;
+        const e = ell(x, z, SA, SB);
+        if (e > 1) { // 물가 밖: 그 점에서 안쪽(법선 반대)으로
+          const nx = x / (SA * SA), nz = z / (SB * SB), l = Math.hypot(nx, nz);
+          const d = (e - 1) * Math.hypot(x, z) / e + 0.02;
+          px0 = Math.abs(nx / l * d) > Math.abs(px0) ? -nx / l * d : px0;
+          pz0 = Math.abs(nz / l * d) > Math.abs(pz0) ? -nz / l * d : pz0;
+          any = true;
+        }
+        const dx = x - TREE_X, dz = z - TREE_Z, ei = ell(dx, dz, 9, 7.5);
+        if (ei < 1) { // 섬 안: 섬 가운데에서 바깥으로
+          const l = Math.hypot(dx, dz) || 1, d = (1 - ei) * l + 0.02;
+          px0 += (dx / l) * d; pz0 += (dz / l) * d;
+          any = true;
+        }
+      }
+      if (!any) break;
+      p.x += px0; p.z += pz0;
+      hit = true;
+    }
+    return hit;
+  }
+  function driveBoat(dt) {
+    let ix = joyV.x, iy = -joyV.y;
+    if (keys.has("KeyW") || keys.has("ArrowUp")) iy += 1;
+    if (keys.has("KeyS") || keys.has("ArrowDown")) iy -= 1;
+    if (keys.has("KeyA") || keys.has("ArrowLeft")) ix -= 1;
+    if (keys.has("KeyD") || keys.has("ArrowRight")) ix += 1;
+    ix = clamp(ix, -1, 1); iy = clamp(iy, -1, 1);
+    const fast = keys.has("ShiftLeft") || keys.has("ShiftRight") || Math.hypot(joyV.x, joyV.y) > 0.95;
+    const want = iy >= 0 ? iy * (fast ? 30 : 18) : iy * 7;
+    D.v += (want - D.v) * Math.min(1, dt * (Math.abs(want) > Math.abs(D.v) ? 0.8 : 1.5));
+    F.h -= ix * dt * (0.35 + 0.75 * Math.min(1, Math.abs(D.v) / 10)) * (D.v < -0.3 ? -1 : 1);
+    D.pos.x += Math.sin(F.h) * D.v * dt;
+    D.pos.z += Math.cos(F.h) * D.v * dt;
+    if (pushOut(D.pos, F.h)) D.v *= Math.exp(-dt * 2.5); // 물가·섬을 따라 미끄러지며 느려진다
+  }
+  // 배 움직이기 (updateFerry 앞에)
+  function driveStep(dt) {
+    if (D.phase === "drive") driveBoat(dt);
+    else if (D.phase === "park") {
+      const a = D.park;
+      a.u = a.dur ? Math.min(1, a.u + dt / a.dur) : 1;
+      const e = a.u * a.u * (3 - 2 * a.u);
+      D.pos.lerpVectors(a.p0, a.p1, e);
+      F.h = a.h0 + wrapPi(a.h1 - a.h0) * e;
+      if (a.u >= 1) {
+        D.free = false;
+        F.t = a.t; F.off.set(0, 0, 0); F.sail = null;
+        F.side = sideToward(docks[D.dock].n);
+        F.gangWant = 1;
+        D.phase = "land";
+      }
+    } else if (D.phase === "call" && !F.sail) {
+      F.side = sideToward(docks[D.dock].n);
+      F.gangWant = 1;
+      D.phase = "open";
+    }
+  }
+  function walkAlong(w, v, dt) {
+    w.d = reduceMotion ? w.len : Math.min(w.len, w.d + v * dt);
+    const at = walkAt(w);
+    player.position.copy(at.p);
+    const dx = at.b.x - at.a.x, dz = at.b.z - at.a.z;
+    if (dx * dx + dz * dz > 1e-4) player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 10));
+    return w.d >= w.len;
+  }
+  // 평안이·카메라·카드 (updateFerry 뒤에). 보여 줄 카드 번호를 돌려준다.
+  function drivePost(dt) {
+    const p = player.position;
+    let pSpd = 0;
+    switch (D.phase) {
+      case "call": case "open":
+        faceTo(player, ferryPos.x, ferryPos.z, Math.min(1, dt * 5));
+        if (D.phase === "open" && F.gang > 0.97) {
+          const dp = deckPath(D.dock);
+          D.walk = walkOf([p.clone(), dp[2], dp[1], dp[0]]);
+          D.phase = "board";
+        }
+        break;
+      case "board":
+        pSpd = 8;
+        if (walkAlong(D.walk, pSpd, dt)) { D.walk = null; F.gangWant = 0; D.phase = "cast"; }
+        break;
+      case "cast":
+        onDeck();
+        if (F.gang < 0.03) { D.free = true; D.pos.copy(ferryPos); D.v = 0; D.phase = "drive"; shown = -1; }
+        break;
+      case "drive": case "park":
+        onDeck();
+        break;
+      case "land":
+        onDeck();
+        if (F.gang > 0.97) { D.walk = walkOf(deckPath(D.dock)); D.phase = "off"; }
+        break;
+      case "off":
+        pSpd = 7;
+        if (walkAlong(D.walk, pSpd, dt)) { D.parkedAt = D.dock; F.gangWant = 0; endDrive(); }
+        break;
+    }
+    animatePerson(player, pSpd, dt, time);
+
+    // 카메라: 배 위에서는 배 뒤에서 따라가고(끌면 돌려 볼 수 있다), 걸을 때는 평안이를 따라간다
+    const onBoat = D.phase === "cast" || D.phase === "drive" || D.phase === "park" || D.phase === "land";
+    const tgt = onBoat ? ferryPos : p;
+    const dist = onBoat ? clamp(camDist * 2.4, 22, 70) : camDist;
+    if (onBoat && !drag) yaw = lerpAngle(yaw, F.h + Math.PI, Math.min(1, dt * 1.6));
+    const hd = Math.cos(pitch) * dist, vd = Math.sin(pitch) * dist + 1.2;
+    pos.set(tgt.x + Math.sin(yaw) * hd, tgt.y + vd, tgt.z + Math.cos(yaw) * hd);
+    look.set(tgt.x, tgt.y + (onBoat ? 3 : 1.7), tgt.z);
+    camera.position.lerp(pos, Math.min(1, dt * 5));
+    lookCur.lerp(look, Math.min(1, dt * 8));
+    camera.lookAt(lookCur);
+
+    // 몰고 다니다 선착장 가까이 오면 그 집 카드(제목만)와 「여기서 내리기」
+    let near = -1;
+    if (D.phase === "drive") {
+      let bd = 16 * 16;
+      docks.forEach((d, i) => {
+        const q = pathPt(d.t).addScaledVector(d.n, FERRY.hullX);
+        const dd = (q.x - ferryPos.x) ** 2 + (q.z - ferryPos.z) ** 2;
+        if (dd < bd) { bd = dd; near = i; }
+      });
+    }
+    D.near = near;
+    landBtn?.classList.toggle("show", near >= 0);
+    return D.phase === "drive" ? near + 1 : D.dock + 1;
   }
 
   const headV = new THREE.Vector3();
@@ -1238,7 +1458,13 @@ function init() {
     time += reduceMotion ? 0 : dt;
 
     let k;
-    if (walking) {
+    if (walking && D.on) {
+      driveStep(dt);
+      updateFerry(dt);
+      k = drivePost(dt);
+      camera.clearViewOffset();
+      camera.updateProjectionMatrix();
+    } else if (walking) {
       updateFerry(dt);
       k = updatePlayer(dt);
       camera.clearViewOffset();
