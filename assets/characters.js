@@ -467,7 +467,16 @@ const AG = {
 };
 const ANIMALS = {
   dog: [{ fur: "#f2d7a4", ear: "#c99a5e", muzzle: "#fff4e0" }, { fur: "#b98352", ear: "#7a5232", muzzle: "#f3dcc0" }],
-  cat: [{ fur: "#f3a85c", ear: "#f3a85c", muzzle: "#fff1e0" }, { fur: "#a3a9b3", ear: "#a3a9b3", muzzle: "#eef0f4" }],
+  cat: [
+    { fur: "#f3a85c", ear: "#f3a85c", muzzle: "#fff1e0" }, // 치즈
+    { fur: "#a3a9b3", ear: "#a3a9b3", muzzle: "#eef0f4" }, // 회색
+    { fur: "#2e2b30", ear: "#2e2b30", muzzle: "#f4f1ec", eye: "#e8c84a" }, // 턱시도
+    { fur: "#fbf6ee", ear: "#fbf6ee", muzzle: "#ffffff", spots: ["#e2913f", "#3b3230"] }, // 삼색
+    { fur: "#e9d6b3", ear: "#8a6a52", muzzle: "#fff6e8" }, // 크림
+    { fur: "#8b7a6a", ear: "#8b7a6a", muzzle: "#efe4d6", spots: ["#5b4c41"] }, // 고등어
+    { fur: "#fdfbf7", ear: "#fdfbf7", muzzle: "#ffffff", eye: "#6fb3d8" }, // 흰
+    { fur: "#2b2a2e", ear: "#2b2a2e", muzzle: "#3b393e", eye: "#9fd36a" }, // 검은
+  ],
   bear: [{ fur: "#a8754a", ear: "#8c5f3a", muzzle: "#ecd1aa" }],
   rabbit: [{ fur: "#fbf8f2", ear: "#fbf8f2", muzzle: "#ffffff" }],
   sheep: [{ fur: "#fbf7ee", ear: "#4a403a", muzzle: "#4a403a" }],
@@ -527,6 +536,10 @@ export function makeAnimal(kind, variant = 0) {
     headY = kind === "rabbit" ? 1.12 : kind === "capybara" ? 1.0 : 1.18;
   }
 
+  // 무늬 (삼색·고등어 고양이)
+  if (pal.spots) for (const [i, [x, y, z, r]] of [[0.24, 0.86, 0.12, 0.2], [-0.2, 0.84, -0.22, 0.22], [0.05, 0.98, -0.05, 0.18], [-0.26, 0.7, 0.2, 0.14]].entries())
+    add(body, UNIT, pal.spots[i % pal.spots.length], x, y, z, r, r * 0.6, r * 1.1);
+
   // 머리
   const hz = biped ? 0.05 : kind === "capybara" ? 0.82 : kind === "sheep" ? 0.62 : 0.5;
   const head = grp(body, 0, biped ? 1.62 : headY, hz);
@@ -539,7 +552,7 @@ export function makeAnimal(kind, variant = 0) {
   for (const s of [-1, 1]) {
     if (kind === "sheep") add(head, UNIT, "#ffffff", s * eyeX, eyeY, fz - 0.06, 0.075);
     const ez = kind === "capybara" ? 0.47 : fz - 0.02;
-    add(head, UNIT, "#1d1c18", s * eyeX, eyeY, ez, kind === "capybara" ? 0.055 : 0.06);
+    add(head, UNIT, pal.eye || "#1d1c18", s * eyeX, eyeY, ez, kind === "capybara" ? 0.055 : 0.06);
     add(head, UNIT, "#ffffff", s * eyeX + 0.02, eyeY + 0.025, ez + 0.045, 0.018);
     if (kind !== "capybara" && kind !== "sheep") add(head, UNIT, "#f5a3a3", s * 0.3, -0.1, fz - 0.12, 0.08, 0.05, 0.04);
   }
@@ -641,4 +654,128 @@ export function animateAnimal(g, speed, dt, time) {
     else r.tail.rotation.z = Math.sin(time * 6) * 0.15;
   }
   r.ears.forEach((e, i) => { e.rotation.x = Math.sin(time * 3 + i * 1.7 + r.phase * 0.3) * (r.kind === "rabbit" ? 0.12 : 0.08) + s * 0.08 * k; });
+}
+
+// ---------- 탈것을 탄 마을 사람: 자전거 · 휠체어 · 킥보드 ----------
+// makePerson으로 만든 사람을 탈것 위에 앉히거나 세우고, animateRider로 페달·바퀴·발차기를 움직인다. +z가 앞.
+const RG = {
+  tire: new THREE.TorusGeometry(1, 0.11, 6, 20),
+  spoke: new THREE.BoxGeometry(0.05, 1.9, 0.05),
+  hub: new THREE.CylinderGeometry(0.12, 0.12, 0.22, 8).rotateZ(Math.PI / 2),
+  bar: new THREE.CylinderGeometry(0.05, 0.05, 1, 6),
+  box: new THREE.BoxGeometry(1, 1, 1),
+};
+function wheel(parent, r, color, x, y, z) {
+  const w = new THREE.Group();
+  w.position.set(x, y, z);
+  const t = new THREE.Mesh(RG.tire, mat("#2a2829"));
+  t.rotation.y = Math.PI / 2;
+  t.scale.set(r, r, r);
+  w.add(t);
+  for (const a of [0, Math.PI / 3, -Math.PI / 3]) {
+    const s = new THREE.Mesh(RG.spoke, mat(color));
+    s.scale.set(1, r, 1);
+    s.rotation.x = a;
+    w.add(s);
+  }
+  w.add(new THREE.Mesh(RG.hub, mat(color)));
+  w.children.forEach((m) => (m.castShadow = true));
+  parent.add(w);
+  return w;
+}
+// 두 점을 잇는 막대
+function rod(parent, color, a, b, thick = 1) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+  const m = new THREE.Mesh(RG.bar, mat(color));
+  m.position.copy(A).add(B).multiplyScalar(0.5);
+  m.scale.set(thick, A.distanceTo(B), thick);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
+  m.castShadow = true;
+  parent.add(m);
+  return m;
+}
+function slab(parent, color, sx, sy, sz, x, y, z) {
+  const m = new THREE.Mesh(RG.box, mat(color));
+  m.scale.set(sx, sy, sz);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  parent.add(m);
+  return m;
+}
+
+/** @param {"bike"|"chair"|"scooter"} kind @param {object} o makePerson 옵션 + o.vehicle(탈것 색) */
+export function makeRider(kind, o) {
+  const g = new THREE.Group();
+  const person = makePerson(o);
+  const r = person.userData.rig;
+  const c = o.vehicle || "#d9483b";
+  const wheels = [];
+  g.add(person);
+  if (kind === "bike") {
+    wheels.push(wheel(g, 0.55, "#c9c6bf", 0, 0.55, 0.85), wheel(g, 0.55, "#c9c6bf", 0, 0.55, -0.75));
+    rod(g, c, [0, 0.55, -0.75], [0, 1.2, -0.25], 1.3); // 뒷바퀴 → 안장
+    rod(g, c, [0, 1.2, -0.25], [0, 1.25, 0.55], 1.3); // 윗대
+    rod(g, c, [0, 0.62, 0.05], [0, 1.25, 0.55], 1.3); // 아랫대
+    rod(g, c, [0, 0.55, -0.75], [0, 0.62, 0.05], 1.3);
+    rod(g, c, [0, 0.55, 0.85], [0, 1.55, 0.62], 1.3); // 앞 포크
+    rod(g, "#3b3530", [-0.42, 1.58, 0.6], [0.42, 1.58, 0.6], 1); // 핸들
+    slab(g, "#3b3530", 0.26, 0.08, 0.42, 0, 1.28, -0.28); // 안장
+    slab(g, "#e8d9b8", 0.42, 0.26, 0.32, 0, 1.38, 0.98); // 앞 바구니
+    person.position.set(0, 0.32, -0.3);
+    r.body.rotation.x = 0.28; // 몸을 앞으로 숙인다
+    r.armL.rotation.x = r.armR.rotation.x = -1.05;
+  } else if (kind === "chair") {
+    for (const s of [-1, 1]) {
+      wheels.push(wheel(g, 0.62, "#b9bcc2", s * 0.62, 0.62, -0.15));
+      wheels.push(wheel(g, 0.17, "#55585e", s * 0.45, 0.17, 0.62));
+      rod(g, "#55585e", [s * 0.45, 0.32, 0.62], [s * 0.45, 0.8, 0.35]);
+      rod(g, "#55585e", [s * 0.48, 0.8, -0.45], [s * 0.48, 1.85, -0.52]); // 등받이 기둥 · 손잡이
+      rod(g, "#55585e", [s * 0.48, 1.85, -0.52], [s * 0.48, 1.85, -0.78]);
+    }
+    slab(g, c, 0.95, 0.12, 0.85, 0, 0.82, -0.05); // 앉는 자리
+    slab(g, c, 0.95, 0.85, 0.08, 0, 1.35, -0.5); // 등받이
+    slab(g, "#55585e", 0.8, 0.05, 0.3, 0, 0.12, 0.92); // 발판
+    person.position.set(0, -0.1, -0.05);
+    r.legL.rotation.x = r.legR.rotation.x = -1.35; // 앉은 다리
+    r.armL.rotation.z = 0.35; r.armR.rotation.z = -0.35;
+  } else {
+    wheels.push(wheel(g, 0.17, "#55585e", 0, 0.17, 0.62), wheel(g, 0.17, "#55585e", 0, 0.17, -0.55));
+    slab(g, c, 0.36, 0.08, 1.15, 0, 0.24, 0.02); // 발판
+    rod(g, "#9aa0a8", [0, 0.24, 0.62], [0, 1.95, 0.5], 1.2); // 손잡이 기둥
+    rod(g, "#3b3530", [-0.4, 1.95, 0.5], [0.4, 1.95, 0.5], 1);
+    person.position.set(0, 0.3, -0.15);
+    r.armL.rotation.x = r.armR.rotation.x = -0.85;
+    r.armL.rotation.z = 0.25; r.armR.rotation.z = -0.25;
+  }
+  g.userData.rig = r;
+  g.userData.ride = { kind, wheels, person, roll: 0, kick: 0 };
+  return g;
+}
+
+/** speed: 초당 이동 거리 */
+export function animateRider(g, speed, dt, time) {
+  const v = g.userData.ride, r = g.userData.rig;
+  const k = Math.min(1, speed / 3);
+  for (const w of v.wheels) {
+    const rad = w.children[0].scale.x;
+    w.rotation.x += (speed * dt) / rad;
+  }
+  r.head.rotation.y = Math.sin(time * 0.7 + r.phase) * 0.25;
+  if (v.kind === "bike") { // 페달 밟기
+    v.roll += speed * dt * 1.6;
+    r.legL.rotation.x = -1.15 + Math.sin(v.roll) * 0.45;
+    r.legR.rotation.x = -1.15 - Math.sin(v.roll) * 0.45;
+    r.body.position.y = Math.abs(Math.sin(v.roll)) * 0.04 * k;
+  } else if (v.kind === "chair") { // 바퀴 밀기
+    v.roll += dt * (1.5 + speed * 1.2);
+    const p = Math.sin(v.roll) * 0.45 * k;
+    r.armL.rotation.x = r.armR.rotation.x = -0.25 + p;
+    r.body.position.y = Math.sin(time * 2 + r.phase) * 0.015;
+  } else { // 한 발로 땅 차기
+    v.kick += dt * (2 + speed * 1.1);
+    const s = Math.sin(v.kick);
+    r.legL.rotation.x = 0;
+    r.legR.rotation.x = k > 0.05 ? (s > 0 ? -s * 0.15 : -s * 0.85) : 0.05;
+    r.body.position.y = Math.abs(s) * 0.03 * k;
+  }
 }

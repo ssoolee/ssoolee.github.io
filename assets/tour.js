@@ -2,7 +2,7 @@
 // 정문 옆에는 서비스 목록이 흐르는 네온 전광판, 타원 안쪽엔 두물머리 호수, 마을엔 사람과 동물 친구들이 돌아다닌다.
 import * as THREE from "three";
 import { DATA, catColor, reduceMotion, darkQuery, hasWebGL, rng, badgeTexture, whenVisible } from "./scene-common.js";
-import { makePerson, makePyeongani, makeRing, animatePerson, makeAnimal, animateAnimal } from "./characters.js";
+import { makePerson, makePyeongani, makeRing, animatePerson, makeAnimal, animateAnimal, makeRider, animateRider } from "./characters.js";
 import { makeFerry, FERRY } from "./ferry.js";
 
 const tour = document.getElementById("tour");
@@ -165,6 +165,7 @@ function init() {
     const rr = (far ? 1.95 : 1.42) + rand() * 0.25;
     const x = Math.cos(th) * 118 * rr, z = Math.sin(th) * 82 * rr;
     if (!far && z > 60 && Math.abs(x) < 70) continue; // 정문 앞 시야는 비움
+    if (x > -15 && x < 115 && z < -90) continue; // 산 너머 큰 고양이 자리는 따로 만든 낮은 산만 둔다
     const h = shade(new THREE.Mesh(hillGeo, far ? mats.mount : mats.hill), !far);
     h.scale.set(r * (1.3 + rand() * 0.6), r * (far ? 0.6 : 0.45), r);
     h.position.set(x, -r * 0.18, z);
@@ -313,16 +314,43 @@ function init() {
     t.anisotropy = 4;
     return t;
   };
-  const LOGO = DATA.logo || `${DATA.owner || ""} 작업실`;
+  // 정문 간판: 무지개 빛이 흘러가는 네온 글씨
+  const LOGO = "AI행정앱제작소마을";
+  let signHue = 0;
   const drawPlaque = (g, w, h) => {
-    g.fillStyle = "#2b221d"; g.fillRect(0, 0, w, h);
-    g.strokeStyle = "#c9a35a"; g.lineWidth = 10; g.strokeRect(8, 8, w - 16, h - 16);
-    g.fillStyle = "#f3d58e";
-    g.font = `800 ${Math.round(h * 0.46)}px ${FONT}`;
+    g.fillStyle = "#120f1c"; g.fillRect(0, 0, w, h);
+    const grad = (shift) => {
+      const gr = g.createLinearGradient(0, 0, w, 0);
+      for (let i = 0; i <= 12; i++) gr.addColorStop(i / 12, `hsl(${(i * 60 + shift) % 360}, 100%, 62%)`);
+      return gr;
+    };
+    // 테두리 네온관
+    g.save();
+    g.shadowColor = `hsl(${signHue % 360}, 100%, 60%)`; g.shadowBlur = 18;
+    g.strokeStyle = grad(signHue + 180); g.lineWidth = 7;
+    g.beginPath(); g.roundRect(12, 12, w - 24, h - 24, 22); g.stroke();
+    g.restore();
+    // 글씨: 색 번짐 → 무지개 관 → 하얀 심
+    g.font = `900 ${Math.round(h * 0.5)}px ${FONT}`;
     g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillText(LOGO, w / 2, h / 2 + 4, w - 60);
+    const x = w / 2, y = h / 2 + 4, mw = w - 90;
+    g.save();
+    g.shadowColor = `hsl(${(signHue + 90) % 360}, 100%, 60%)`; g.shadowBlur = 30;
+    g.fillStyle = grad(signHue); g.fillText(LOGO, x, y, mw);
+    g.shadowBlur = 12; g.fillText(LOGO, x, y, mw);
+    g.restore();
+    g.lineWidth = 2.2; g.strokeStyle = "rgba(255,255,255,.85)"; g.strokeText(LOGO, x, y, mw);
   };
-  const plaqueMat = new THREE.MeshStandardMaterial({ map: canvasTex(512, 140, drawPlaque), roughness: 0.6 });
+  const plaqueMat = new THREE.MeshBasicMaterial({ map: canvasTex(900, 180, drawPlaque), toneMapped: false });
+  let signAt = 0;
+  const flowSign = (time) => { // 20fps로 다시 그려 빛을 흘린다
+    if (reduceMotion || time - signAt < 0.05) return;
+    signAt = time;
+    signHue = (time * 90) % 360;
+    const pc = plaqueMat.map.image;
+    drawPlaque(pc.getContext("2d"), pc.width, pc.height);
+    plaqueMat.map.needsUpdate = true;
+  };
   {
     const gate = new THREE.Group();
     const red = M("#9e3b2c"), green = M("#3f7a64"), stone = M("#bdb4a2"), tile = M("#3c4049");
@@ -338,7 +366,7 @@ function init() {
     gate.add(roof);
     gate.add(shade(new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.32, 0.4), tile)).translateY(7.7));
     for (const s of [1, -1]) {
-      const pl = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.93), plaqueMat);
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.12), plaqueMat);
       pl.position.set(0, 5.02, s * 0.37);
       if (s < 0) pl.rotation.y = Math.PI;
       gate.add(pl);
@@ -637,6 +665,28 @@ function init() {
         p.url ? `「${p.title}」, 링크만 열면 바로 써요!` : `「${p.title}」 코드는 GitHub에 있어요.`,
       ]);
   const npcs = [];
+  // 자전거·휠체어·킥보드를 탄 이웃
+  const RIDES = [
+    { kind: "bike", speed: 4.6, vehicle: "#d9483b", lines: ["따릉~ 호수 한 바퀴 자전거로 3분이면 돌아요!", "자전거길 따라 정문까지 쌩쌩!"] },
+    { kind: "bike", speed: 4.0, vehicle: "#2f7fc1", lines: ["바구니에 귤 가득 싣고 가요.", "내리막에서는 천천히~"] },
+    { kind: "chair", speed: 1.6, vehicle: "#3f9b74", lines: ["이 마을 길은 턱이 없어서 다니기 편해요.", "선착장도 경사로라 배 타기 쉬워요."] },
+    { kind: "scooter", speed: 3.2, vehicle: "#e6a93a", lines: ["킥보드 타고 집집마다 구경 중!", "슝~ 01번 집부터 07번 집까지!"] },
+  ];
+  for (const rd of RIDES) {
+    const g = makeRider(rd.kind, {
+      shirt: pick(SHIRT), pants: pick(PANTS), skin: pick(SKIN), hairColor: pick(HAIR),
+      hat: rd.kind === "bike" ? "cap" : pick(HATS), hatColor: pick(["#d9b56b", "#e07a5f", "#3f9b74", "#5f8fc0"]), vehicle: rd.vehicle,
+    });
+    g.scale.setScalar(0.72);
+    const n = { u: rand() * LOOP_LEN, dir: rand() < 0.5 ? 1 : -1, speed: rd.speed, lane: (rand() - 0.5) * 1.2, pause: 0, line: pick(rd.lines), ride: true };
+    const [x, z, a] = roadPoint(n.u);
+    g.position.set(x + Math.cos(a) * n.lane, 0, z - Math.sin(a) * n.lane);
+    g.rotation.y = n.dir > 0 ? a : a + Math.PI;
+    g.userData.npc = n;
+    g.userData.headY = 2.6;
+    scene.add(g);
+    npcs.push(g);
+  }
   for (let i = 0; i < 8; i++) {
     const g = makePerson({
       shirt: pick(SHIRT), pants: pick(PANTS), skin: pick(SKIN), hairColor: pick(HAIR),
@@ -707,6 +757,83 @@ function init() {
     animals.push(g);
   }
 
+  // ---------- 고양이 마을: 여기저기 다양한 고양이 ----------
+  const CAT_LINES = ["냐옹… 여기 햇볕 맛집이야.", "냥! 새 앱 나오면 제일 먼저 알려 줘.", "골골골… 이 마을은 고양이가 대장이야.", "냐… 저 산 너머 큰 고양이 봤어? 우리 할머니야.", "냥냥. 배 타고 한 바퀴 돌아 봐."];
+  // 돌아다니는 고양이: 무늬·크기·체형이 제각각 (아기 고양이부터 뚱냥이까지)
+  for (let i = 0; i < 10; i++) {
+    const g = makeAnimal("cat", 2 + (i % 6) + (i >= 6 ? 0 : 0));
+    const sz = [0.5, 0.62, 0.78, 0.95, 1.1][i % 5] * (0.9 + rand() * 0.2);
+    const shape = [[1, 1], [1.3, 0.95], [0.85, 1.25], [1.15, 1.15], [0.9, 0.9]][(i * 3) % 5]; // 폭·길이
+    g.scale.set(sz * shape[0], sz, sz * shape[1]);
+    let x = 0, z = 0;
+    for (let tries = 0; tries < 80; tries++) {
+      x = -95 + rand() * 190; z = -65 + rand() * 120;
+      if (ell(x, z, 105, 75) < 1 && ell(x, z, LAKE_A + 3, LAKE_B + 3) > 1 && !blocked(x, z)) break;
+    }
+    g.position.set(x, 0, z);
+    g.rotation.y = rand() * Math.PI * 2;
+    const a = { kind: "cat", target: null, pause: rand() * 4, stuck: 0, speed: ANIMAL.cat.speed * (0.6 + sz * 0.5), cur: 0, line: pick(CAT_LINES) };
+    a.target = pickTarget(a, g.position);
+    g.userData.npc = a;
+    g.userData.headY *= sz;
+    scene.add(g);
+    animals.push(g);
+  }
+  // 식빵 굽는 고양이: 섬·정문 지붕·전광판 위·선착장에서 웅크리고 쉰다
+  const loafCats = [];
+  const loaf = (variant, size, x, y, z, ry) => {
+    const w = new THREE.Group(), c = makeAnimal("cat", variant);
+    c.position.y = -0.34; // 다리를 몸 아래로 숨긴다
+    w.add(c);
+    w.scale.setScalar(size);
+    w.position.set(x, y, z);
+    w.rotation.y = ry;
+    scene.add(w);
+    loafCats.push(c);
+    return w;
+  };
+  loaf(3, 0.7, TREE_X + 3.6, 0.1, TREE_Z + 2.4, 0.6);
+  loaf(6, 0.55, TREE_X - 3.2, 0.1, TREE_Z + 1.6, -0.9);
+  loaf(0, 0.6, 1.6, 7.86, GATE_Z, 0.15);
+  loaf(2, 0.62, BOARD.x - 3.5 * Math.cos(BOARD.rot), BOARD.y + BOARD.h + 0.25, BOARD.z + 3.5 * Math.sin(BOARD.rot), 0.3);
+
+  // 산 너머에서 웅크리고 졸고 있는 아주 큰 고양이
+  const ridgeMats = [];
+  const giant = (() => {
+    const w = new THREE.Group(), c = makeAnimal("cat", 0);
+    c.position.y = -0.36;
+    w.add(c);
+    c.traverse((m) => {
+      if (!m.isMesh) return;
+      m.material = m.material.clone();
+      m.material.fog = false; // 멀어도 뿌옇게 사라지지 않게
+      m.castShadow = false;
+      const hex = m.material.color.getHexString();
+      if (hex === "1d1c18") m.scale.y *= 0.22; // 눈을 감고 존다
+      if (hex === "ffffff" && m.scale.x < 0.03) m.visible = false; // 눈동자 반짝임 숨김
+    });
+    w.scale.set(36, 27, 30); // 통통하게 웅크린 몸
+    w.position.set(40, -9, -212);
+    w.rotation.y = -0.25;
+    scene.add(w);
+    // 고양이 앞을 가리는 산
+    const ridgeM = mats.mount.clone();
+    ridgeM.fog = false; // 고양이와 같은 거리감으로 또렷하게
+    ridgeMats.push(ridgeM);
+    for (const [x, z, r, sy] of [[12, -176, 44, 0.5], [74, -182, 40, 0.46], [44, -168, 30, 0.36]]) {
+      const h = shade(new THREE.Mesh(hillGeo, ridgeM), false);
+      h.scale.set(r * 1.6, r * sy, r);
+      h.position.set(x, -r * 0.18, z);
+      scene.add(h);
+    }
+    return c;
+  })();
+  function updateCats(dt) {
+    for (const c of loafCats) animateAnimal(c, 0, dt, time);
+    animateAnimal(giant, 0, dt, time * 0.35); // 큰 고양이는 아주 느긋하게 숨 쉰다
+    giant.userData.rig.head.rotation.y *= 0.4;
+  }
+
   // 주인공: 평안이 (늘 정문 앞에 서 있다)
   const HOME = { x: 0, z: GATE_Z + 4 };
   const player = makePyeongani();
@@ -754,6 +881,7 @@ function init() {
     scene.background.set(t.sky);
     scene.fog.color.set(t.fog);
     for (const k of ["ground", "bank", "road", "hill", "mount", "pine", "round", "cloud"]) mats[k].color.set(t[k]);
+    for (const m of ridgeMats) m.color.set(t.mount).lerp(new THREE.Color(t.fog), 0.35);
     water.color.set(t.water);
     hemi.color.set(t.hemi[0]); hemi.groundColor.set(t.hemi[1]); hemi.intensity = t.hemi[2];
     sun.color.set(t.sun[0]); sun.intensity = t.sun[1];
@@ -830,7 +958,7 @@ function init() {
   }
   F.off = new THREE.Vector3(); // 직접 몰다 내린 자리에서 항로로 돌아가는 차이 (점점 줄어든다)
   // 걷기 중 배 몰기: call(배 부르기) → open → board(타기) → cast(발판 올림) → drive → park(대기) → land → off(내리기)
-  const D = { on: false, auto: false, hold: 0, phase: "", dock: -1, ref: 0, near: -1, canBoard: -1, parkedAt: -1, v: 0, free: false, pos: new THREE.Vector3(), park: null, walk: null };
+  const D = { on: false, auto: false, viewOff: 0, hold: 0, phase: "", dock: -1, ref: 0, near: -1, canBoard: -1, parkedAt: -1, v: 0, free: false, pos: new THREE.Vector3(), park: null, walk: null };
   const ferryPos = new THREE.Vector3(), lastFerryPos = new THREE.Vector3();
   pathPt(F.t, lastFerryPos);
 
@@ -1274,7 +1402,7 @@ function init() {
     const sgn = Math.sin(F.h) * T.x + Math.cos(F.h) * T.z >= 0 ? 1 : -1; // 지금 바라보는 쪽으로 대기
     const t = d.t + (sgn * -FERRY.standZ) / pathSpeed(d.t);
     const p1 = pathPt(t);
-    D.park = { p0: D.pos.clone(), p1, h0: F.h, h1: Math.atan2(T.x * sgn, T.z * sgn), t, u: 0, dur: reduceMotion ? 0 : 0.6 + D.pos.distanceTo(p1) / 12 };
+    D.park = { auto: D.auto, p0: D.pos.clone(), p1, h0: F.h, h1: Math.atan2(T.x * sgn, T.z * sgn), t, u: 0, dur: reduceMotion ? 0 : 0.6 + D.pos.distanceTo(p1) / 12 };
     D.v = 0;
     D.dock = i;
     D.phase = "park";
@@ -1310,6 +1438,7 @@ function init() {
   const pilotBtn = tour.querySelector(".auto-btn");
   function setAuto(on) {
     D.auto = on;
+    D.viewOff = 0;
     html.classList.toggle("autopilot", on);
     if (pilotBtn) { pilotBtn.setAttribute("aria-pressed", String(on)); pilotBtn.textContent = on ? "■ 자동 주행 멈추기" : "🧭 자동 주행"; }
     if (!on && D.phase === "cruise") D.phase = "drive";
@@ -1341,8 +1470,8 @@ function init() {
   }
   pilotBtn?.addEventListener("click", toggleAuto);
   function cruiseBoat(dt) {
-    // 조종하면 자동 운항을 그만두고 다시 직접 몬다
-    if (Math.hypot(joyV.x, joyV.y) > 0.25 || ["KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].some((k) => keys.has(k))) { setAuto(false); D.phase = "drive"; return; }
+    // 「가서 내리기」로 가는 중에 조종하면 다시 직접 몬다 (자동 주행 중에는 조종 입력이 시점만 돌린다)
+    if (!D.auto && (Math.hypot(joyV.x, joyV.y) > 0.25 || ["KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].some((k) => keys.has(k)))) { D.phase = "drive"; return; }
     const q = dockGate(D.dock);
     let tx = q.x, tz = q.z;
     // 섬이 가로막으면 섬 옆을 돌아가는 점을 먼저 겨눈다
@@ -1427,6 +1556,7 @@ function init() {
         F.t = a.t; F.off.set(0, 0, 0); F.sail = null;
         F.side = sideToward(docks[D.dock].n);
         if (D.auto) { D.phase = "hold"; D.hold = reduceMotion ? 1.5 : 3; shown = -1; } // 3초 동안 그 집을 보여 준다
+        else if (a.auto) { D.free = true; D.v = 0; D.phase = "drive"; } // 대는 중에 자동 주행을 멈췄으면 내리지 않고 직접 몬다
         else { F.gangWant = 1; D.phase = "land"; }
       }
     } else if (D.phase === "hold") {
@@ -1488,7 +1618,19 @@ function init() {
     const tgt = onBoat ? ferryPos : p;
     const dist = sky ? clamp(camDist * 4, 48, 90) * (camera.aspect < 1 ? 1.9 : 1) : onBoat ? clamp(camDist * 2.4, 22, 70) : camDist;
     const pit = sky ? Math.max(pitch, 0.98) : pitch;
-    if (onBoat && !drag) yaw = lerpAngle(yaw, F.h + Math.PI, Math.min(1, dt * (sky ? 1.1 : 1.6)));
+    if (D.auto) {
+      // 자동 주행 중: 끌기·좌우 키·조이스틱으로 시점을 돌려도 배는 그대로 가고, 돌린 각도를 유지한다
+      let ix = joyV.x;
+      if (keys.has("KeyA") || keys.has("ArrowLeft")) ix -= 1;
+      if (keys.has("KeyD") || keys.has("ArrowRight")) ix += 1;
+      D.viewOff = wrapPi(D.viewOff - clamp(ix, -1, 1) * dt * 1.6);
+      let iy = -joyV.y;
+      if (keys.has("KeyW") || keys.has("ArrowUp")) iy += 1;
+      if (keys.has("KeyS") || keys.has("ArrowDown")) iy -= 1;
+      pitch = clamp(pitch + clamp(iy, -1, 1) * dt * 0.8, 0.12, 1.25);
+      if (drag) D.viewOff = wrapPi(yaw - F.h - Math.PI);
+      else yaw = lerpAngle(yaw, F.h + Math.PI + D.viewOff, Math.min(1, dt * (sky ? 1.1 : 1.6)));
+    } else if (onBoat && !drag) yaw = lerpAngle(yaw, F.h + Math.PI, Math.min(1, dt * (sky ? 1.1 : 1.6)));
     const hd = Math.cos(pit) * dist, vd = Math.sin(pit) * dist + 1.2;
     const ahead = sky ? 16 : 0; // 배 앞쪽 물길이 화면에 더 들어오게
     pos.set(tgt.x + Math.sin(yaw) * hd, tgt.y + vd, tgt.z + Math.cos(yaw) * hd);
@@ -1511,7 +1653,7 @@ function init() {
     landBtn?.classList.toggle("show", D.phase === "drive");
     if (landTxt && landNear !== near >= 0) { landNear = near >= 0; landTxt.textContent = landNear ? "⚓ 여기서 내리기" : touchQ.matches ? "⚓ 가서 내리기" : "⚓ 가까운 선착장에서 내리기"; }
     if (near >= 0) D.ref = near;
-    updateDirHint(D.phase === "drive" || D.phase === "cruise" || D.phase === "hold");
+    updateDirHint(D.phase === "drive" || D.phase === "cruise" || D.phase === "hold" || (D.phase === "park" && D.auto));
     if (D.phase === "hold") D.ref = D.dock;
     return D.phase === "drive" ? near + 1 : D.dock + 1;
   }
@@ -1534,14 +1676,15 @@ function init() {
         n.pause -= dt;
       } else if (move) {
         n.u += (n.dir * n.speed * dt) / 1.6;
-        if (Math.random() < dt * 0.04) n.pause = 1 + Math.random() * 3;
+        if (Math.random() < dt * (n.ride ? 0.015 : 0.04)) n.pause = 1 + Math.random() * 3;
         if (Math.random() < dt * 0.01) n.dir *= -1;
         speed = n.speed;
         const [x, z, a] = roadPoint(n.u);
         g.position.set(x + Math.cos(a) * n.lane, 0, z - Math.sin(a) * n.lane);
         g.rotation.y = lerpAngle(g.rotation.y, n.dir > 0 ? a : a + Math.PI, Math.min(1, dt * 8));
       }
-      animatePerson(g, speed, dt, time);
+      if (n.ride) animateRider(g, speed, dt, time);
+      else animatePerson(g, speed, dt, time);
     }
     for (const g of animals) {
       const a = g.userData.npc, p = g.position;
@@ -1677,6 +1820,8 @@ function init() {
     }
     showCard(k);
     updateNpcs(dt);
+    flowSign(time);
+    updateCats(dt);
 
     sprites.forEach((s, i) => {
       const want = i === k - 1 ? 2.9 : 2.2;
