@@ -799,21 +799,46 @@ function init() {
   loaf(2, 0.62, BOARD.x - 3.5 * Math.cos(BOARD.rot), BOARD.y + BOARD.h + 0.25, BOARD.z + 3.5 * Math.sin(BOARD.rot), 0.3);
 
   // 산 너머에서 웅크리고 졸고 있는 아주 큰 고양이
-  // ---------- 하늘: 축하 현수막을 끌고 마을 위를 도는 비행선 ----------
+  // ---------- 하늘: 축하 현수막을 끌고 뒷산(큰 고양이 앞 능선) 위를 오가는 비행선 ----------
   const airship = makeAirship({ text: "축 AI경진대회 우수상", font: FONT });
+  // 산은 멀어서 크게 키우고, 능선·고양이처럼 안개에 묻히지 않게 한다
+  airship.root.scale.setScalar(1.25);
+  airship.root.traverse((m) => { if (m.material) m.material.fog = false; });
+  airship.root.rotation.order = "YXZ"; // 진행 방향(y)을 먼저, 맞고 흔들리는 기울기(x·z)는 그 위에
   scene.add(airship.root);
-  const AIR = { a: 78, b: 52, cz: -22, y: 19, period: 110 }; // 타원 궤도, 한 바퀴 110초
-  let airT = 0.6;
+  // 좌우로 길고 앞뒤로 얕은 타원: 정문 쪽에서 보면 산 위를 왔다갔다 하며 현수막 넓은 면이 늘 보인다.
+  // 한 번 오가는 데 60초. 뒤쪽(고양이 쪽) 길로 고양이 앞발 앞을 지날 때마다 큰 고양이가 툭 친다 → 1분에 한 번.
+  const AIR = { cx: -5, a: 58, b: 8, cz: -150, y: 16, period: 60 };
+  const AIR_W = (Math.PI * 2) / AIR.period;
+  const HIT_PHASE = Math.PI * 2 - 0.45; // 오른쪽 끝에 닿기 직전, 고양이 오른쪽 앞발 바로 앞
+  const SWIPE = { pre: 2.6, post: 3.6 }; // 맞기 전: 눈 뜨고 앞발 드는 시간 / 맞은 뒤: 흔들리다 돌아오는 시간
+  let airT = HIT_PHASE - AIR_W * 14; // 처음 열고 14초쯤 뒤에 첫 번째로 친다
+  const wrap2Pi = (a) => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  // 다음 타격까지 남은 초(toHit)와 지난 타격 뒤 흐른 초(since)
+  const swipeClock = () => ({ toHit: wrap2Pi(HIT_PHASE - airT) / AIR_W, since: wrap2Pi(airT - HIT_PHASE) / AIR_W });
+  const peak = (t, at) => (t / at) * Math.exp(1 - t / at); // at초에 1로 솟았다가 잦아든다
   function updateAirship(dt) {
-    airT += (reduceMotion ? 0 : dt) * (Math.PI * 2) / AIR.period;
-    const narrow = camera.aspect < 1; // 세로 화면은 좁게 돌아야 화면 안에 오래 머문다
-    const A = narrow ? 52 : AIR.a, B = narrow ? 40 : AIR.b;
-    const x = Math.cos(airT) * A, z = AIR.cz + Math.sin(airT) * B;
-    const y = AIR.y + Math.sin(airT * 2) * 2; // 앞쪽(정문 위)에선 조금 내려와 첫 화면에도 보인다
+    airT += (reduceMotion ? 0 : dt) * AIR_W;
+    const narrow = camera.aspect < 1; // 세로 화면은 좁게 오가야 화면 안에 머문다
+    const A = narrow ? 30 : AIR.a, B = AIR.b, cx = narrow ? 25 : AIR.cx;
+    const x = cx + Math.cos(airT) * A, z = AIR.cz + Math.sin(airT) * B;
+    const y = AIR.y + Math.sin(airT * 2) * 1.5;
     airship.root.position.set(x, y, z);
     // 진행 방향(반시계)으로 머리를 돌린다
     const tx = -Math.sin(airT) * A, tz = Math.cos(airT) * B;
-    airship.root.rotation.y = Math.atan2(tx, tz);
+    let heading = Math.atan2(tx, tz), wx = 0, wz = 0;
+    // 고양이 앞발에 윗등을 맞으면: 아래·앞으로 휘청 밀려나 뒤뚱뒤뚱 흔들리다 제 길로 돌아온다
+    const { since } = swipeClock();
+    if (!reduceMotion && since < SWIPE.post) {
+      const p = peak(since, 0.55), damp = Math.exp(-since * 1.4);
+      airship.root.position.y -= 4 * p;
+      airship.root.position.x -= 3 * p;
+      airship.root.position.z += 7 * p;
+      wz = 0.5 * damp * Math.sin(since * 9);
+      wx = 0.22 * damp * Math.sin(since * 7 + 1);
+      heading += 0.45 * damp * Math.sin(since * 4);
+    }
+    airship.root.rotation.set(wx, heading, wz);
     const curv = (A * B) / Math.pow(tx * tx + tz * tz, 1.5) * 40; // 굽을수록 더 기운다
     airship.update(time, dt, Math.min(1, curv));
   }
@@ -847,10 +872,61 @@ function init() {
     }
     return c;
   })();
+  // 큰 고양이의 툭: 눈을 뜨고 고개를 들며 산 위로 살짝 올라와 → 앞발을 비행선 위로 들었다가 → 지나가는 비행선을 툭 → 거둬들이고 다시 존다
+  const giantRig = giant.userData.rig;
+  const paw = giantRig.legs[1]; // 오른쪽 앞발 (비행선이 지나가는 쪽)
+  const [pawLeg, pawBall] = paw.children; // 다리 원기둥(위 0 → 아래 -0.42)과 발끝 공(-0.42)
+  pawBall.material.color.set("#f4efe6"); // 흰 양말 앞발: 회색 몸과 섞이지 않고 멀리서도 앞발로 보인다
+  const giantEyes = [];
+  giant.traverse((m) => { if (m.isMesh && m.material.color.getHexString() === "1d1c18") giantEyes.push([m, m.scale.y]); });
+  const giantBaseY = giant.parent.position.y;
+  const DOWN = new THREE.Vector3(0, -1, 0);
+  const pawRest = paw.position.clone().add(new THREE.Vector3(0, -0.54, 0));
+  const pawUp = new THREE.Vector3(), pawHit = new THREE.Vector3(), pawAim = new THREE.Vector3(), pawDir = new THREE.Vector3();
+  const smooth = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+  function giantSwipe() {
+    const { toHit, since } = swipeClock();
+    let awake = 0, reach = 0; // reach: 0 쉼 → 1 비행선 위로 들어 올림 → 2 비행선에 닿음
+    if (toHit < SWIPE.pre) {
+      const t = SWIPE.pre - toHit;
+      awake = smooth(t / 0.6);
+      reach = t < 2.3 ? smooth((t - 0.6) / 1.7) : 1 + smooth((t - 2.3) / 0.3); // 천천히 들고, 마지막 0.3초에 툭
+    } else if (since < SWIPE.post) {
+      awake = 1 - smooth((since - 2.4) / 1.2);
+      reach = 2 - 2 * smooth((since - 0.2) / 1.6);
+    }
+    if (awake <= 0 && reach <= 0) { // 평소: 웅크리고 존다
+      paw.quaternion.identity(); pawLeg.scale.y = 1; pawBall.position.y = 0; pawBall.scale.setScalar(1);
+      for (const [m, y] of giantEyes) m.scale.y = y;
+      giant.parent.position.y = giantBaseY;
+      return;
+    }
+    giant.parent.position.y = giantBaseY + 4 * awake;
+    for (const [m, y] of giantEyes) m.scale.y = y * (1 + 2.2 * awake); // 눈을 반쯤 번쩍
+    giantRig.head.rotation.x = -0.4 * awake;
+    giantRig.head.rotation.y *= 1 - awake;
+    // 비행선 윗등(맞는 곳)과 고양이 머리 오른쪽 위(들어 올린 곳)를 앞발이 붙은 몸 기준 좌표로
+    const body = paw.parent;
+    body.updateWorldMatrix(true, false);
+    const s = airship.root.position;
+    body.worldToLocal(pawHit.set(s.x + 5, s.y + 7, s.z - 2)); // 선체 윗등을 위에서 툭 (앞발이 선체에 가리지 않게)
+    body.worldToLocal(pawUp.set(s.x + 28, s.y + 12, s.z - 22)); // 머리 오른쪽 옆으로 들어야 머리에 가리지 않는다
+    if (reach <= 1) pawAim.lerpVectors(pawRest, pawUp, reach);
+    else pawAim.lerpVectors(pawUp, pawHit, reach - 1);
+    pawDir.subVectors(pawAim, paw.position);
+    const len = pawDir.length();
+    paw.quaternion.setFromUnitVectors(DOWN, pawDir.normalize());
+    const k = Math.max(1, (len - 0.12) / 0.42); // 만화처럼 앞발이 쭉 늘어난다
+    pawLeg.scale.y = k;
+    const big = 1 + 0.8 * Math.min(1, reach); // 멀리서도 앞발로 보이게 발끝을 키운다
+    pawBall.scale.setScalar(big);
+    pawBall.position.y = 0.42 * (big - k); // 발끝 공(도형이 -0.42에 있음)을 늘어난 다리 끝에 맞춘다
+  }
   function updateCats(dt) {
     for (const c of loafCats) animateAnimal(c, 0, dt, time);
     animateAnimal(giant, 0, dt, time * 0.35); // 큰 고양이는 아주 느긋하게 숨 쉰다
-    giant.userData.rig.head.rotation.y *= 0.4;
+    giantRig.head.rotation.y *= 0.4;
+    if (!reduceMotion) giantSwipe();
   }
 
   // 주인공: 평안이 (늘 정문 앞에 서 있다)

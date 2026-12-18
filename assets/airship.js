@@ -1,4 +1,4 @@
-// 마을 하늘을 도는 비행선(경식 비행선 모양)과, 뒤에 매달려 펄럭이며 따라오는 축하 현수막.
+// 뒷산 위를 오가는 아이보리색 비행선(경식 비행선 모양)과, 뒤에 매달려 펄럭이며 따라오는 축하 현수막.
 // +z가 앞. makeAirship()이 돌려주는 update(time, dt)를 매 프레임 부른다.
 import * as THREE from "three";
 
@@ -24,10 +24,10 @@ export function makeAirship({ text, font }) {
     prof.push(new THREE.Vector2(Math.max(0.02, r * R), (u - 0.5) * L));
   }
   const hullGeo = new THREE.LatheGeometry(prof, 28).rotateX(Math.PI / 2); // 길이 방향을 z로
-  const silver = M("#c9ccd1", { metalness: 0.45, roughness: 0.4 });
+  const silver = M("#f3ead3", { metalness: 0.08, roughness: 0.6 }); // 아이보리 선체
   ship.add(shade(new THREE.Mesh(hullGeo, silver)));
   // 뼈대 고리 (경식 비행선의 마디)
-  const ringM = M("#9ea3ab", { metalness: 0.5 });
+  const ringM = M("#d6c9a6", { metalness: 0.15 });
   for (let i = 1; i < 12; i++) {
     const u = i / 12, z = (u - 0.5) * L;
     const p = prof.reduce((a, b) => (Math.abs(b.y - z) < Math.abs(a.y - z) ? b : a));
@@ -44,7 +44,7 @@ export function makeAirship({ text, font }) {
   const finShape = new THREE.Shape();
   finShape.moveTo(0, 0); finShape.lineTo(-7.5, 0); finShape.lineTo(-8.5, 4.6); finShape.lineTo(-4.2, 4.6); finShape.closePath();
   const finGeo = new THREE.ExtrudeGeometry(finShape, { depth: 0.25, bevelEnabled: false }).translate(0, 0, -0.125);
-  const finM = M("#b7bbc2", { metalness: 0.4 });
+  const finM = M("#ebe0c2", { metalness: 0.1 });
   const stripeM = M("#c8463a");
   for (let k = 0; k < 4; k++) {
     const f = new THREE.Group();
@@ -79,7 +79,7 @@ export function makeAirship({ text, font }) {
 
   // 엔진 4개와 돌아가는 프로펠러
   const props = [];
-  const engM = M("#8d9299", { metalness: 0.5 });
+  const engM = M("#c9bc98", { metalness: 0.2 });
   for (const [x, y, z] of [[-4.6, -4.4, 2], [4.6, -4.4, 2], [-4.2, -4.0, -8], [4.2, -4.0, -8]]) {
     const e = new THREE.Group();
     e.position.set(x, y, z);

@@ -12,7 +12,7 @@
 | `scripts/build.mjs` | 두 파일을 합쳐 `dist/index.html` 생성 (의존성 없음, Node 18+) |
 | `assets/` | 스타일과 스크립트 |
 | `assets/ferry.js` | 첫 화면 호수의 양평환경선 3D 모형. 자동 투어에서 평안이가 이 배를 타고 프로젝트 집을 차례로 들릅니다(Page Down 다음 · Page Up 이전 · Esc 끝내기). |
-| `assets/airship.js` | 마을 하늘을 도는 비행선과 뒤에 매달려 펄럭이는 「축 AI경진대회 우수상」 현수막. |
+| `assets/airship.js` | 뒷산 위를 좌우로 오가는 아이보리색 비행선과 뒤에 매달려 펄럭이는 「축 AI경진대회 우수상」 현수막. 1분에 한 번 산 너머 큰 고양이가 앞발로 툭 친다(`tour.js` 의 `giantSwipe`). |
 | `.github/workflows/pages.yml` | 푸시할 때와 매일 06:00(KST)에 빌드·배포 |
 
 ## 규칙
