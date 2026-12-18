@@ -725,7 +725,7 @@ function init() {
   const pathN = (t) => { const x = Math.cos(t) / PA, z = Math.sin(t) / PB, l = Math.hypot(x, z); return new THREE.Vector3(x / l, 0, z / l); };
   const pathSpeed = (t) => Math.hypot(PA * Math.sin(t), PB * Math.cos(t)); // |dP/dt|
   const wrapPi = (a) => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
-  const T_IDLE = Math.PI / 2 - 0.36; // 평소 자리: 정문 앞 호수 (첫 화면에서 보인다)
+  const T_IDLE = -1.1; // 평소 자리: 호수 건너편 (첫 화면에서 전광판·제목에 가리지 않는다)
   // 집마다: 배 옆문이 닿는 곳(dock), 평안이가 서는 곳(stand: 도로 바깥 가장자리, 오솔길 입구)
   const docks = spots.map((sp) => {
     const n = pathN(sp.t), d = pathPt(sp.t);
@@ -819,8 +819,8 @@ function init() {
     t: T_IDLE, h: 0, sail: null, walk: null, gang: 0, gangWant: 0, side: 1, speed: 0, startY: 0,
   };
   {
-    const tg = new THREE.Vector3(-PA * Math.sin(T_IDLE), 0, PB * Math.cos(T_IDLE)).negate(); // 시계 방향 = 01번 쪽
-    F.h = Math.atan2(tg.x, tg.z);
+    const dir = Math.sign(wrapPi(docks[0].t - T_IDLE)) || 1; // 01번 집 쪽을 보고 떠 있다
+    F.h = Math.atan2(-PA * Math.sin(T_IDLE) * dir, PB * Math.cos(T_IDLE) * dir);
   }
   const ferryPos = new THREE.Vector3(), lastFerryPos = new THREE.Vector3();
   pathPt(F.t, lastFerryPos);
