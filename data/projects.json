@@ -157,6 +157,30 @@
       "title": "양평 여행 코스 추천"
     },
     {
+      "repo": "ypclean",
+      "url": "https://ypclean-yp.web.app",
+      "cat": "yp",
+      "label": "Map",
+      "title": "양평군 쓰레기 배출시설 안내",
+      "ko": "어디에, 언제 버릴지 3초 만에",
+      "desc": "양평군 12개 읍·면 거점배출시설 280곳의 위치, 전경사진, 요일별 배출시간을 휴대폰에서 바로 찾아봅니다.",
+      "feats": [
+        [
+          "가까운 배출장소",
+          "내 위치에서 가까운 순으로 보여 줍니다."
+        ],
+        [
+          "요일별 배출시간",
+          "오늘 버릴 수 있는 곳을 한눈에 봅니다."
+        ],
+        [
+          "품목 검색·챗봇",
+          "“페트병 어디 버려요?”에 바로 답합니다."
+        ]
+      ],
+      "stack": "TypeScript · Firebase Hosting"
+    },
+    {
       "repo": "yplawtoon",
       "url": "https://yplawtoon.web.app",
       "cat": "yp",
