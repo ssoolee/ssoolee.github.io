@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { DATA, catColor, reduceMotion, darkQuery, hasWebGL, rng, badgeTexture, whenVisible } from "./scene-common.js";
 import { makePerson, makePyeongani, makeRing, animatePerson, makeAnimal, animateAnimal, makeRider, animateRider } from "./characters.js";
 import { makeFerry, FERRY } from "./ferry.js";
+import { makeAirship } from "./airship.js";
 
 const tour = document.getElementById("tour");
 const canvas = document.getElementById("tour-canvas");
@@ -798,6 +799,24 @@ function init() {
   loaf(2, 0.62, BOARD.x - 3.5 * Math.cos(BOARD.rot), BOARD.y + BOARD.h + 0.25, BOARD.z + 3.5 * Math.sin(BOARD.rot), 0.3);
 
   // 산 너머에서 웅크리고 졸고 있는 아주 큰 고양이
+  // ---------- 하늘: 축하 현수막을 끌고 마을 위를 도는 비행선 ----------
+  const airship = makeAirship({ text: "축 AI경진대회 우수상", font: FONT });
+  scene.add(airship.root);
+  const AIR = { a: 78, b: 52, cz: -22, y: 19, period: 110 }; // 타원 궤도, 한 바퀴 110초
+  let airT = 0.6;
+  function updateAirship(dt) {
+    airT += (reduceMotion ? 0 : dt) * (Math.PI * 2) / AIR.period;
+    const narrow = camera.aspect < 1; // 세로 화면은 좁게 돌아야 화면 안에 오래 머문다
+    const A = narrow ? 52 : AIR.a, B = narrow ? 40 : AIR.b;
+    const x = Math.cos(airT) * A, z = AIR.cz + Math.sin(airT) * B;
+    const y = AIR.y + Math.sin(airT * 2) * 2; // 앞쪽(정문 위)에선 조금 내려와 첫 화면에도 보인다
+    airship.root.position.set(x, y, z);
+    // 진행 방향(반시계)으로 머리를 돌린다
+    const tx = -Math.sin(airT) * A, tz = Math.cos(airT) * B;
+    airship.root.rotation.y = Math.atan2(tx, tz);
+    const curv = (A * B) / Math.pow(tx * tx + tz * tz, 1.5) * 40; // 굽을수록 더 기운다
+    airship.update(time, dt, Math.min(1, curv));
+  }
   const ridgeMats = [];
   const giant = (() => {
     const w = new THREE.Group(), c = makeAnimal("cat", 8);
@@ -890,6 +909,7 @@ function init() {
     boardLight.intensity = t.neon;
     stars.visible = t.stars;
     ferry.setNight(dark);
+    airship.setNight(dark);
     renderer.toneMappingExposure = t.exp;
   }
   applyTheme(darkQuery.matches);
@@ -1821,6 +1841,7 @@ function init() {
     showCard(k);
     updateNpcs(dt);
     flowSign(time);
+    updateAirship(dt);
     updateCats(dt);
 
     sprites.forEach((s, i) => {
