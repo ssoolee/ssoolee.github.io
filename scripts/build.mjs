@@ -222,6 +222,12 @@ const html = `<!doctype html>
       </header>
 
       <aside class="tour-card" aria-live="polite"></aside>
+      <div class="ferry-ui" role="group" aria-label="양평환경선 투어 조작">
+        <button class="fr-prev" type="button">◀ 이전</button>
+        <span class="fr-help">Page Down 다음 · Page Up 이전 · Esc 끝내기</span>
+        <button class="fr-next" type="button">다음 ▶</button>
+        <button class="fr-exit" type="button">✕ 끝내기</button>
+      </div>
       <button class="walk-btn walk-fab" type="button">평안이와 걷기</button>
       <div class="walk-ui">
         <p class="walk-help"><span class="wh-key">WASD·방향키 걷기 · Shift 달리기 · 끌어서 시점 · 휠 거리 · Esc 나가기</span><span class="wh-touch">조이스틱으로 걷기 · 화면을 끌어 시점 돌리기</span></p>

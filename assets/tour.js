@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { DATA, catColor, reduceMotion, darkQuery, hasWebGL, rng, badgeTexture, whenVisible } from "./scene-common.js";
 import { makePerson, makePyeongani, makeRing, animatePerson, makeAnimal, animateAnimal } from "./characters.js";
+import { makeFerry, FERRY } from "./ferry.js";
 
 const tour = document.getElementById("tour");
 const canvas = document.getElementById("tour-canvas");
@@ -74,7 +75,9 @@ function init() {
 
   // ---------- 배치 기준: 타원 순환 도로 ----------
   const A = 80, B = 50, ROAD_W = 3.2;
-  const LAKE_A = 42, LAKE_B = 24;
+  // 호수는 도로 바로 안쪽까지 넓다. 양평환경선이 그 안쪽 항로(PA×PB 타원)를 돈다.
+  const LAKE_A = 75, LAKE_B = 45;
+  const PA = LAKE_A - 5, PB = LAKE_B - 5;
   const ell = (x, z, a, b) => Math.hypot(x / a, z / b); // 1이면 타원 위
   const roadDist = (x, z) => { const e = ell(x, z, A, B) || 1e-6; return Math.abs(e - 1) * Math.hypot(x, z) / e; };
   const loopPt = (t) => new THREE.Vector2(A * Math.cos(t), B * Math.sin(t));
@@ -150,7 +153,7 @@ function init() {
   waterTex.repeat.set(1 / 18, 1 / 9);
   const water = mats.water;
   water.map = waterTex;
-  scene.add(shade(new THREE.Mesh(ellipseGeo(LAKE_A + 4, LAKE_B + 4), mats.bank), false).translateY(0.02));
+  scene.add(shade(new THREE.Mesh(ellipseGeo(LAKE_A + 3, LAKE_B + 3), mats.bank), false).translateY(0.02));
   scene.add(shade(new THREE.Mesh(ellipseGeo(LAKE_A, LAKE_B), water), false).translateY(0.06));
 
   // 언덕과 먼 산
@@ -275,9 +278,17 @@ function init() {
   marker.scale.y = 1.5;
   scene.add(marker);
 
-  // 두물머리 느티나무 (호숫가 북서쪽)
-  const TREE_X = -36, TREE_Z = -21;
+  // 두물머리 느티나무: 호수 한가운데 작은 섬 (배 항로와 투어 시점 뒤쪽이라 가리지 않는다)
+  const TREE_X = -6, TREE_Z = -4;
   {
+    const isle = shade(new THREE.Mesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), mats.bank), false);
+    isle.scale.set(8, 1, 6.5);
+    isle.position.set(TREE_X, 0.08, TREE_Z);
+    scene.add(isle);
+    const grass = shade(new THREE.Mesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), mats.ground), false);
+    grass.scale.set(6.6, 1, 5.2);
+    grass.position.set(TREE_X, 0.1, TREE_Z);
+    scene.add(grass);
     const t = new THREE.Group();
     const trunk = shade(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.1, 5, 7), mats.trunk));
     trunk.position.y = 2.5;
@@ -568,7 +579,7 @@ function init() {
     sail.rotation.y = -Math.PI / 2;
     sail.position.set(0, 0.3, 0.4);
     b.add(sail);
-    b.userData = { off: (i * Math.PI * 2) / 3, ra: 30 - i * 5, rb: 15 - i * 3, v: 0.05 + i * 0.015 };
+    b.userData = { off: (i * Math.PI * 2) / 3, ra: 50 - i * 6, rb: 28 - i * 3, v: 0.04 + i * 0.012 };
     scene.add(b);
     boats.push(b);
   }
@@ -615,6 +626,7 @@ function init() {
     "밤에 오면 창문마다 불이 켜져요.",
     "집 가까이 가면 안내판이 떠요.",
     "어, 평안이다! 오늘도 천천히 걸어요.",
+    "자동 투어를 누르면 평안이가 양평환경선을 타고 집집마다 들러요.",
     "평안이는 호숫가에 오면 제일 신나 보여요.",
   ];
   const projLine = (p) => p.retired
@@ -659,8 +671,8 @@ function init() {
     for (let i = 0; i < 30; i++) {
       let x, z;
       if (info.shore && rand() < 0.8) {
-        const th = rand() * Math.PI * 2, r = 1.12 + rand() * 0.15;
-        x = Math.cos(th) * (LAKE_A + 2) * r; z = Math.sin(th) * (LAKE_B + 2) * r;
+        const th = rand() * Math.PI * 2, r = 1.2 + rand() * 1.4; // 호수와 도로 사이 둑
+        x = Math.cos(th) * (LAKE_A + r); z = Math.sin(th) * (LAKE_B + r);
       } else {
         const th = rand() * Math.PI * 2, d = 6 + rand() * 26;
         x = from.x + Math.cos(th) * d; z = from.z + Math.sin(th) * d;
@@ -676,7 +688,7 @@ function init() {
     g.scale.setScalar(0.78);
     let x = 0, z = 0;
     for (let tries = 0; tries < 80; tries++) {
-      if (ANIMAL[kind].shore) { const th = rand() * Math.PI * 2; x = Math.cos(th) * (LAKE_A + 5); z = Math.sin(th) * (LAKE_B + 5); }
+      if (ANIMAL[kind].shore) { const th = rand() * Math.PI * 2; x = Math.cos(th) * (LAKE_A + 2); z = Math.sin(th) * (LAKE_B + 2); }
       else { x = -95 + rand() * 190; z = -65 + rand() * 120; }
       if (ell(x, z, 105, 75) < 1 && !blocked(x, z) && !nearGate(x, z)) break;
     }
@@ -706,6 +718,30 @@ function init() {
   goHome();
   scene.add(player);
 
+  // ---------- 양평환경선과 선착장 ----------
+  const ferry = makeFerry();
+  scene.add(ferry.root);
+  const pathPt = (t, v = new THREE.Vector3()) => v.set(PA * Math.cos(t), 0, PB * Math.sin(t));
+  const pathN = (t) => { const x = Math.cos(t) / PA, z = Math.sin(t) / PB, l = Math.hypot(x, z); return new THREE.Vector3(x / l, 0, z / l); };
+  const pathSpeed = (t) => Math.hypot(PA * Math.sin(t), PB * Math.cos(t)); // |dP/dt|
+  const wrapPi = (a) => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
+  const T_IDLE = Math.PI / 2 - 0.36; // 평소 자리: 정문 앞 호수 (첫 화면에서 보인다)
+  // 집마다: 배 옆문이 닿는 곳(dock), 평안이가 서는 곳(stand: 도로 바깥 가장자리, 오솔길 입구)
+  const docks = spots.map((sp) => {
+    const n = pathN(sp.t), d = pathPt(sp.t);
+    const q = shade(new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.42, 3.0), mats.door));
+    q.position.copy(d).addScaledVector(n, FERRY.hullX + FERRY.gangOut + 1.2).setY(FERRY.quayY - 0.21);
+    q.rotation.y = Math.atan2(n.x, n.z);
+    scene.add(q);
+    for (const s of [-1, 1]) {
+      const b = shade(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.7, 6), mats.post));
+      b.position.copy(q.position).addScaledVector(new THREE.Vector3(n.z, 0, -n.x), s * 1.6).addScaledVector(n, -1.2).setY(0.6);
+      scene.add(b);
+    }
+    const stand = new THREE.Vector3(sp.rx + sp.n.x * (ROAD_W / 2 + 0.7), 0, sp.rz + sp.n.y * (ROAD_W / 2 + 0.7));
+    return { t: sp.t, n, stand };
+  });
+
   // ---------- 낮/밤 ----------
   const THEMES = {
     day: { sky: "#cfe0e3", fog: "#dde6df", ground: "#b8c98f", bank: "#dacfae", water: "#5f9fc0", road: "#d8c8a0", hill: "#93ad7c", mount: "#a8bea6",
@@ -725,20 +761,25 @@ function init() {
     mats.bulb.emissiveIntensity = t.bulbI;
     boardLight.intensity = t.neon;
     stars.visible = t.stars;
+    ferry.setNight(dark);
     renderer.toneMappingExposure = t.exp;
   }
   applyTheme(darkQuery.matches);
   darkQuery.addEventListener("change", (e) => applyTheme(e.matches));
 
   // ---------- 카메라 경로: 정문 → 타원 한 바퀴 ----------
-  const stops = [{ pos: new THREE.Vector3(10, 26, 112), look: new THREE.Vector3(6, 3, 34) }];
-  spots.forEach((sp) => {
+  // 집마다 호수 위에서 선착장·평안이·집을 함께 내려다본다 (배 투어와 스크롤 투어가 같은 시점)
+  const stopCam = (i) => {
+    const d = docks[i], sp = spots[i];
     const tx = -Math.sin(sp.t), tz = Math.cos(sp.t); // 진행 방향(시계 반대) 접선
-    stops.push({
-      pos: new THREE.Vector3(sp.x - sp.n.x * 30 + tx * 7, 18, sp.z - sp.n.y * 30 + tz * 7),
-      look: new THREE.Vector3(sp.x, 2.5, sp.z),
-    });
-  });
+    const mid = pathPt(d.t).addScaledVector(d.n, FERRY.hullX).add(d.stand).multiplyScalar(0.5);
+    return {
+      pos: new THREE.Vector3(mid.x - d.n.x * 34 + tx * 8, 23, mid.z - d.n.z * 34 + tz * 8),
+      look: new THREE.Vector3(mid.x + d.n.x * 3, 2, mid.z + d.n.z * 3),
+    };
+  };
+  const stops = [{ pos: new THREE.Vector3(10, 26, 112), look: new THREE.Vector3(6, 3, 34) }];
+  spots.forEach((sp, i) => stops.push(stopCam(i)));
 
   const progress = () => {
     const total = tour.offsetHeight - innerHeight;
@@ -768,36 +809,214 @@ function init() {
     card.classList.add("on");
   }
 
-  // ---------- 자동 투어 ----------
-  let autoTimer = null;
-  const stopAuto = () => {
-    if (!autoTimer) return;
-    clearInterval(autoTimer);
-    autoTimer = null;
-    autoBtn.setAttribute("aria-pressed", "false");
-    autoBtn.textContent = "▶ 자동 투어";
+  // ---------- 자동 투어: 양평환경선을 타고 집에서 집으로 ----------
+  // 단계: sail(배 이동) → open(발판 내림) → off(내려서 걷기) → stand(집 앞) → on(다시 타기) → close(발판 올림) → sail …
+  // Page Down / Page Up(또는 다음·이전 단추)을 눌러야 다음 집으로 간다.
+  const html = document.documentElement;
+  const ferryUi = tour.querySelector(".ferry-ui");
+  const F = {
+    on: false, phase: "idle", goal: 0, dest: 0,
+    t: T_IDLE, h: 0, sail: null, walk: null, gang: 0, gangWant: 0, side: 1, speed: 0, startY: 0,
   };
-  const scrollToStop = (k) => {
-    const total = tour.offsetHeight - innerHeight;
-    scrollTo({ top: tour.offsetTop + (total * k) / N, behavior: reduceMotion ? "auto" : "smooth" });
+  {
+    const tg = new THREE.Vector3(-PA * Math.sin(T_IDLE), 0, PB * Math.cos(T_IDLE)).negate(); // 시계 방향 = 01번 쪽
+    F.h = Math.atan2(tg.x, tg.z);
+  }
+  const ferryPos = new THREE.Vector3(), lastFerryPos = new THREE.Vector3();
+  pathPt(F.t, lastFerryPos);
+
+  function sailToT(target, slow = false) {
+    const from = F.t, diff = target - from;
+    const arc = Math.abs(diff) * pathSpeed(from + diff / 2);
+    F.sail = { from, to: target, u: 0, dur: reduceMotion ? 0 : slow ? 1.5 + arc / 9 : 0.8 + arc / 34 };
+  }
+  // 옆문(배 뒤쪽)이 선착장에 닿도록, 배 가운데는 진행 방향으로 standZ만큼 더 간다
+  function sailToDock(i) {
+    const td = docks[i].t, diff = wrapPi(td - F.t), sgn = diff < 0 ? -1 : 1;
+    sailToT(F.t + diff + (sgn * -FERRY.standZ) / pathSpeed(td));
+    F.dest = i;
+    F.phase = "sail";
+  }
+  const local = (x, y, z) => ferry.root.localToWorld(new THREE.Vector3(x, y, z));
+  function deckPath(i) { // 갑판 → 옆문 → 발판 끝 → 집 앞
+    ferry.root.updateMatrixWorld(true);
+    const s = F.side, z = FERRY.standZ;
+    return [
+      local(0, FERRY.deckY, z),
+      local(s * FERRY.gateX, FERRY.deckY, z),
+      local(s * (FERRY.hullX + FERRY.gangOut), FERRY.quayY, z),
+      docks[i].stand.clone(),
+    ];
+  }
+  const walkOf = (pts) => {
+    const segs = [];
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) { const l = pts[i].distanceTo(pts[i - 1]); segs.push(l); len += l; }
+    return { pts, segs, len, d: 0 };
   };
-  autoBtn?.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (autoTimer) return stopAuto();
-    autoBtn.setAttribute("aria-pressed", "true");
-    autoBtn.textContent = "■ 투어 멈추기";
-    let k = Math.min(N, Math.round(progress() * N) + 1);
-    scrollToStop(k);
-    autoTimer = setInterval(() => {
-      if (++k > N) return stopAuto();
-      scrollToStop(k);
-    }, 3800);
+  function walkAt(w) {
+    let d = w.d;
+    for (let i = 0; i < w.segs.length; i++) {
+      if (d <= w.segs[i] || i === w.segs.length - 1) {
+        const f = w.segs[i] ? Math.min(1, d / w.segs[i]) : 1;
+        return { p: w.pts[i].clone().lerp(w.pts[i + 1], f), a: w.pts[i], b: w.pts[i + 1], i };
+      }
+      d -= w.segs[i];
+    }
+  }
+  // 걷던 길을 거꾸로 (내리다가 / 타다가 마음을 바꿨을 때)
+  function reverseWalk(w) {
+    const at = walkAt(w);
+    return walkOf([at.p, ...w.pts.slice(0, at.i + 1).reverse()]);
+  }
+  const onDeck = () => {
+    ferry.root.updateMatrixWorld(true);
+    player.position.copy(local(0, FERRY.deckY, FERRY.standZ));
+    player.rotation.y = F.h;
+  };
+
+  function startFerry() {
+    if (walking) exitWalk();
+    F.on = true;
+    F.goal = 0;
+    F.startY = scrollY;
+    html.classList.add("ferrying");
+    autoBtn?.setAttribute("aria-pressed", "true");
+    F.gangWant = 0;
+    F.gang = 0;
+    F.walk = null;
+    ring.visible = false;
+    shown = -1;
+    onDeck();
+    sailToDock(0);
+    ferryUi?.querySelector(".fr-next")?.focus({ preventScroll: true });
+  }
+  function exitFerry(syncScroll = true) {
+    if (!F.on) return;
+    F.on = false;
+    html.classList.remove("ferrying");
+    autoBtn?.setAttribute("aria-pressed", "false");
+    goHome();
+    F.walk = null;
+    F.gangWant = 0;
+    F.phase = "idle";
+    F.sail = null;
+    const k = F.dest + 1;
+    if (syncScroll) {
+      const total = tour.offsetHeight - innerHeight;
+      scrollTo({ top: tour.offsetTop + (total * k) / N, behavior: "instant" });
+    }
+    cur = k;
+    shown = -1;
+    blend = 0;
+  }
+  const stepFerry = (d) => { if (F.on) F.goal = clamp(F.goal + d, 0, N - 1); };
+  autoBtn?.addEventListener("click", (e) => { e.stopPropagation(); F.on ? exitFerry() : startFerry(); });
+  ferryUi?.querySelector(".fr-next")?.addEventListener("click", () => stepFerry(1));
+  ferryUi?.querySelector(".fr-prev")?.addEventListener("click", () => stepFerry(-1));
+  ferryUi?.querySelector(".fr-exit")?.addEventListener("click", () => exitFerry());
+  addEventListener("keydown", (e) => {
+    if (!F.on || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.code === "PageDown") { e.preventDefault(); stepFerry(1); }
+    else if (e.code === "PageUp") { e.preventDefault(); stepFerry(-1); }
+    else if (e.code === "Escape") exitFerry();
   });
-  for (const ev of ["wheel", "touchstart", "pointerdown", "keydown"])
-    addEventListener(ev, (e) => { if (e.target !== autoBtn) stopAuto(); }, { passive: true });
+  // 투어 중에 사용자가 직접 스크롤하면 투어를 끝내고 스크롤을 따른다
+  addEventListener("scroll", () => { if (F.on && Math.abs(scrollY - F.startY) > 60) exitFerry(false); }, { passive: true });
+
+  // 배와 평안이 움직이기. 지금 보여 줄 카드 번호(0이면 없음)를 돌려준다.
+  function updateFerry(dt) {
+    // 배
+    if (F.sail) {
+      const s = F.sail;
+      s.u = s.dur ? Math.min(1, s.u + dt / s.dur) : 1;
+      const e = s.u * s.u * (3 - 2 * s.u);
+      F.t = s.from + (s.to - s.from) * e;
+      const dir = Math.sign(s.to - s.from) || 1;
+      const want = Math.atan2(-PA * Math.sin(F.t) * dir, PB * Math.cos(F.t) * dir);
+      F.h = reduceMotion ? want : lerpAngle(F.h, want, Math.min(1, dt * 5));
+      if (s.u >= 1) F.sail = null;
+    } else if (!F.on && F.gang < 0.02 && Math.abs(wrapPi(T_IDLE - F.t)) > 0.002) {
+      sailToT(F.t + wrapPi(T_IDLE - F.t), true); // 투어가 끝나면 천천히 제자리로
+    }
+    pathPt(F.t, ferryPos);
+    F.speed = dt > 0 ? ferryPos.distanceTo(lastFerryPos) / dt : 0;
+    lastFerryPos.copy(ferryPos);
+    ferry.root.position.copy(ferryPos);
+    ferry.root.rotation.y = F.h;
+    ferry.update(time, F.speed);
+    F.gang += (F.gangWant - F.gang) * (reduceMotion ? 1 : Math.min(1, dt * 7));
+    if (Math.abs(F.gangWant - F.gang) < 0.01) F.gang = F.gangWant;
+    ferry.setGang(F.side, F.gang);
+    if (!F.on) return 0;
+
+    // 평안이
+    const hurry = F.goal !== F.dest ? 2.2 : 1;
+    let pSpd = 0;
+    const walkStep = () => {
+      const v = (F.phase === "off" ? 7 : 9) * hurry;
+      F.walk.d = reduceMotion ? F.walk.len : Math.min(F.walk.len, F.walk.d + v * dt);
+      const at = walkAt(F.walk);
+      player.position.copy(at.p);
+      const dx = at.b.x - at.a.x, dz = at.b.z - at.a.z;
+      if (dx * dx + dz * dz > 1e-4) player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 10));
+      pSpd = v;
+      return F.walk.d >= F.walk.len;
+    };
+    switch (F.phase) {
+      case "sail":
+        onDeck();
+        if (F.goal !== F.dest) sailToDock(F.goal); // 가는 중에 목적지가 바뀜
+        else if (!F.sail) {
+          // 선착장 쪽 옆문을 고른다
+          const n = docks[F.dest].n;
+          F.side = Math.cos(F.h) * n.x - Math.sin(F.h) * n.z >= 0 ? 1 : -1;
+          F.gangWant = 1;
+          F.phase = "open";
+        }
+        break;
+      case "open":
+        onDeck();
+        if (F.gang > 0.97) { F.walk = walkOf(deckPath(F.dest)); F.phase = "off"; }
+        break;
+      case "off":
+        if (F.goal !== F.dest && F.walk.d < F.walk.len * 0.5) { F.walk = reverseWalk(F.walk); F.phase = "on"; break; }
+        if (walkStep()) { F.walk = null; F.phase = "stand"; }
+        break;
+      case "stand": {
+        // 집 앞에서 카메라 쪽으로 돌아선다
+        const a = Math.atan2(camera.position.x - player.position.x, camera.position.z - player.position.z);
+        player.rotation.y = lerpAngle(player.rotation.y, a, Math.min(1, dt * 4));
+        if (F.goal !== F.dest) { F.walk = walkOf(deckPath(F.dest).reverse()); F.phase = "on"; }
+        break;
+      }
+      case "on":
+        if (F.goal === F.dest && F.walk.d < F.walk.len * 0.5) { F.walk = reverseWalk(F.walk); F.phase = "off"; break; }
+        if (walkStep()) { F.walk = null; F.gangWant = 0; F.phase = "close"; }
+        break;
+      case "close":
+        onDeck();
+        if (F.goal === F.dest) { F.gangWant = 1; F.phase = "open"; } // 마음을 바꿔 다시 내림
+        else if (F.gang < 0.03) sailToDock(F.goal);
+        break;
+    }
+    animatePerson(player, pSpd, dt, time);
+    return F.phase === "off" || F.phase === "stand" ? F.dest + 1 : 0;
+  }
+  // 투어 중 카메라: 배가 가는 동안엔 배를 따라가고, 닿으면 그 집 시점으로
+  function ferryCamera() {
+    if (F.phase === "sail" || F.phase === "close") {
+      const n = pathN(F.t);
+      pos.copy(ferryPos).addScaledVector(n, -40).setY(27);
+      look.copy(ferryPos).addScaledVector(n, 7).setY(1.5);
+    } else {
+      const c = stops[F.dest + 1];
+      pos.copy(c.pos);
+      look.copy(c.look);
+    }
+  }
 
   // ---------- 직접 걷기 ----------
-  const html = document.documentElement;
   const walkExit = tour.querySelector(".walk-exit");
   const joy = tour.querySelector(".joy");
   const joyKnob = joy?.querySelector("i");
@@ -809,7 +1028,7 @@ function init() {
 
   function enterWalk() {
     if (walking) return;
-    stopAuto();
+    exitFerry(false);
     walking = true;
     html.classList.add("walking");
     // 늘 정문에서 출발: 평안이 등 뒤에서 마을 안쪽(-z)을 바라본다
@@ -841,9 +1060,9 @@ function init() {
   // 걷는 중 카드의 "자세히 보기"는 걷기를 끝내고 목록으로
   card.addEventListener("click", (e) => {
     const a = e.target.closest('a[href^="#"]');
-    if (!a || !walking) return;
+    if (!a || !(walking || F.on)) return;
     e.preventDefault();
-    exitWalk();
+    if (walking) exitWalk(); else exitFerry(false);
     const repo = decodeURIComponent(a.getAttribute("href").slice(1));
     requestAnimationFrame(() => { if (!window.openProject?.(repo)) location.hash = repo; });
   });
@@ -1020,12 +1239,31 @@ function init() {
 
     let k;
     if (walking) {
+      updateFerry(dt);
       k = updatePlayer(dt);
       camera.clearViewOffset();
       camera.updateProjectionMatrix();
+    } else if (F.on) {
+      k = updateFerry(dt);
+      ferryCamera();
+      const far = camera.aspect < 0.8 ? 1.75 : camera.aspect < 1.2 ? 1.3 : 1;
+      if (far !== 1) pos.sub(look).multiplyScalar(far).add(look);
+      const a = reduceMotion ? 1 : 1 - Math.exp(-dt * 2.4);
+      camera.position.lerp(pos, a);
+      lookCur.lerp(look, reduceMotion ? 1 : 1 - Math.exp(-dt * 3));
+      camera.lookAt(lookCur);
+      const wantShift = W > 900 ? 0.17 : 0;
+      shift += (wantShift - shift) * Math.min(1, dt * 6);
+      if (shift > 0.001) camera.setViewOffset(W, H, -W * shift, 0, W, H);
+      else camera.clearViewOffset();
+      camera.updateProjectionMatrix();
+      scrim.style.opacity = "0.45";
+      tpLabel.textContent = `${P[F.dest].num} / ${String(N).padStart(2, "0")}`;
+      tpBar.style.transform = `scaleX(${(F.dest + 1) / N})`;
     } else {
       // 평안이는 정문 앞에서 제자리 숨쉬기
       animatePerson(player, 0, dt, time);
+      updateFerry(dt);
       const target = progress() * N;
       cur = reduceMotion ? target : cur + (target - cur) * Math.min(1, dt * 4.5);
       const i0 = Math.max(0, Math.min(Math.floor(cur), N - 1));

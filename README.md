@@ -11,6 +11,7 @@
 | `data/repos.json` | GitHub에서 자동으로 받은 별·언어·갱신일 (빌드할 때마다 덮어씀) |
 | `scripts/build.mjs` | 두 파일을 합쳐 `dist/index.html` 생성 (의존성 없음, Node 18+) |
 | `assets/` | 스타일과 스크립트 |
+| `assets/ferry.js` | 첫 화면 호수의 양평환경선 3D 모형. 자동 투어에서 평안이가 이 배를 타고 프로젝트 집을 차례로 들릅니다(Page Down 다음 · Page Up 이전 · Esc 끝내기). |
 | `.github/workflows/pages.yml` | 푸시할 때와 매일 06:00(KST)에 빌드·배포 |
 
 ## 규칙

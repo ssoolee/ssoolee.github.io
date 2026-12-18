@@ -342,6 +342,28 @@ section { padding: clamp(56px, 9vh, 104px) 0; border-top: 1px solid var(--line);
 @media (max-width: 640px) { .gx-help { left: 16px; right: auto; } .galaxy-stage { border-radius: 16px; } }
 .gx-off .galaxy-stage { display: none; }
 
+/* ================= 양평환경선 투어 ================= */
+.ferry-ui { display: none; }
+html.ferrying .ferry-ui {
+  display: flex; align-items: center; gap: 8px; position: absolute; top: 66px; left: 50%; transform: translateX(-50%);
+  padding: 6px; border-radius: 999px; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px -14px rgba(0,0,0,.35); pointer-events: auto; white-space: nowrap;
+}
+.ferry-ui button {
+  font: 600 13.5px var(--sans); cursor: pointer; padding: 8px 14px; border-radius: 999px;
+  border: 1px solid var(--line); background: transparent; color: var(--ink);
+}
+.ferry-ui .fr-next { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.ferry-ui button:hover { transform: translateY(-1px); }
+.fr-help { font: 500 12px var(--mono); color: var(--ink-2); padding: 0 6px; }
+html.ferrying .tour .hero, html.ferrying .tour-hint { display: none !important; }
+@media (max-width: 760px), (pointer: coarse) { .fr-help { display: none; } }
+@media (max-width: 760px) {
+  html.ferrying .ferry-ui { top: 60px; }
+  html.ferrying .tour-card { bottom: 104px; }
+}
+
 /* ================= 직접 걷기 ================= */
 .walk-btn, .walk-ui, .npc-bubble { display: none; }
 .tour.gl-ready .walk-btn { display: inline-flex; }
