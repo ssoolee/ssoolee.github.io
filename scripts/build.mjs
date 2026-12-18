@@ -175,8 +175,18 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(s.logo)} — 프로젝트 ${projects.length}개</title>
 <meta name="description" content="${esc(`${s.heroLines.join(" ")} 프로젝트 ${projects.length}개`)}">
-<meta property="og:title" content="${esc(s.logo)} — 프로젝트 ${projects.length}개">
+<meta property="og:title" content="AI행정앱제작소 본부 · ${esc(s.logo)}">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="AI행정앱제작소 본부">
+<meta property="og:description" content="양평에서 직접 만든 Firebase 웹앱 마을 — 프로젝트 ${projects.length}개">
+<meta property="og:url" content="https://${OWNER}.github.io/">
+<meta property="og:image" content="https://${OWNER}.github.io/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="3D 마을 위로 비행선이 날고, 「AI행정앱제작소 본부」 글씨가 적힌 그림">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://${OWNER}.github.io/assets/og.jpg">
 <meta name="theme-color" content="#f5f1e8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14130f" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232f6b4f'/><path d='M6 19c3-3 5-3 8 0s5 3 8 0 4-2 4-2' stroke='%23f5f1e8' stroke-width='2.6' fill='none' stroke-linecap='round'/></svg>">
