@@ -476,6 +476,7 @@ const ANIMALS = {
     { fur: "#8b7a6a", ear: "#8b7a6a", muzzle: "#efe4d6", spots: ["#5b4c41"] }, // 고등어
     { fur: "#fdfbf7", ear: "#fdfbf7", muzzle: "#ffffff", eye: "#6fb3d8" }, // 흰
     { fur: "#2b2a2e", ear: "#2b2a2e", muzzle: "#3b393e", eye: "#9fd36a" }, // 검은
+    { fur: "#7a7e87", ear: "#7a7e87", muzzle: "#d4d6dc" }, // 진회색 (산 너머 큰 고양이)
   ],
   bear: [{ fur: "#a8754a", ear: "#8c5f3a", muzzle: "#ecd1aa" }],
   rabbit: [{ fur: "#fbf8f2", ear: "#fbf8f2", muzzle: "#ffffff" }],

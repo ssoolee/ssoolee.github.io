@@ -800,7 +800,7 @@ function init() {
   // 산 너머에서 웅크리고 졸고 있는 아주 큰 고양이
   const ridgeMats = [];
   const giant = (() => {
-    const w = new THREE.Group(), c = makeAnimal("cat", 0);
+    const w = new THREE.Group(), c = makeAnimal("cat", 8);
     c.position.y = -0.36;
     w.add(c);
     c.traverse((m) => {
@@ -812,15 +812,15 @@ function init() {
       if (hex === "1d1c18") m.scale.y *= 0.22; // 눈을 감고 존다
       if (hex === "ffffff" && m.scale.x < 0.03) m.visible = false; // 눈동자 반짝임 숨김
     });
-    w.scale.set(36, 27, 30); // 통통하게 웅크린 몸
-    w.position.set(40, -9, -212);
+    w.scale.set(44, 29, 34); // 통통하게 웅크린 몸
+    w.position.set(40, -5, -212);
     w.rotation.y = -0.25;
     scene.add(w);
     // 고양이 앞을 가리는 산
     const ridgeM = mats.mount.clone();
     ridgeM.fog = false; // 고양이와 같은 거리감으로 또렷하게
     ridgeMats.push(ridgeM);
-    for (const [x, z, r, sy] of [[12, -176, 44, 0.5], [74, -182, 40, 0.46], [44, -168, 30, 0.36]]) {
+    for (const [x, z, r, sy] of [[12, -176, 44, 0.34], [74, -182, 40, 0.32], [44, -168, 30, 0.28]]) {
       const h = shade(new THREE.Mesh(hillGeo, ridgeM), false);
       h.scale.set(r * 1.6, r * sy, r);
       h.position.set(x, -r * 0.18, z);
