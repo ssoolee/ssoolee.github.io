@@ -801,13 +801,17 @@ function init() {
   loaf(2, 0.62, BOARD.x - 3.5 * Math.cos(BOARD.rot), BOARD.y + BOARD.h + 0.25, BOARD.z + 3.5 * Math.sin(BOARD.rot), 0.3);
 
   // 산 너머에서 웅크리고 졸고 있는 아주 큰 고양이
-  // ---------- 하늘: 축하 현수막을 끌고 뒷산(큰 고양이 앞 능선) 위를 오가는 노란·빨간 경비행기 ----------
-  const airship = makeBannerPlanes({ text: "축 AI경진대회 우수상", text2: "축 지식on연구동아리 최우수상!", font: FONT });
-  // 산은 멀어서 크게 키우고, 능선·고양이처럼 안개에 묻히지 않게 한다
-  airship.root.scale.setScalar(1.25);
-  airship.root.traverse((m) => { if (m.material) m.material.fog = false; });
-  airship.root.rotation.order = "YXZ"; // 진행 방향(y)을 먼저, 맞고 흔들리는 기울기(x·z)는 그 위에
-  scene.add(airship.root);
+  // ---------- 하늘: 축하 현수막을 끌고 뒷산(큰 고양이 앞 능선) 위를 오가는 노란·파란 경비행기 ----------
+  // 둘은 같은 타원의 맞은편에서 날아 서로 반대쪽에서 다가와 가운데서 앞뒤로 엇갈린다. 고양이는 노란 비행기만 친다.
+  const airship = makeBannerPlanes({ text: "축 AI경진대회 우수상", font: FONT });
+  const airship2 = makeBannerPlanes({ text: "축 지식on연구동아리 최우수상!", font: FONT, body: "#2f6fd6", trim: "#f4f1e8", phase: 1.7 });
+  for (const a of [airship, airship2]) {
+    // 산은 멀어서 크게 키우고, 능선·고양이처럼 안개에 묻히지 않게 한다
+    a.root.scale.setScalar(1.25);
+    a.root.traverse((m) => { if (m.material) m.material.fog = false; });
+    a.root.rotation.order = "YXZ"; // 진행 방향(y)을 먼저, 맞고 흔들리는 기울기(x·z)는 그 위에
+    scene.add(a.root);
+  }
   // 좌우로 길고 앞뒤로 얕은 타원: 정문 쪽에서 보면 산 위를 왔다갔다 하며 현수막 넓은 면이 늘 보인다.
   // 한 번 오가는 데 60초. 뒤쪽(고양이 쪽) 길로 고양이 앞발 앞을 지날 때마다 큰 고양이가 툭 친다 → 1분에 한 번.
   const AIR = { cx: -5, a: 58, b: 8, cz: -150, y: 16, period: 60 };
@@ -843,6 +847,14 @@ function init() {
     airship.root.rotation.set(wx, heading, wz);
     const curv = (A * B) / Math.pow(tx * tx + tz * tz, 1.5) * 40; // 굽을수록 더 기운다
     airship.update(time, dt, Math.min(1, curv));
+    // 파란 비행기: 타원 맞은편(반 바퀴 앞)에서 같은 쪽으로 돈다 → 화면에서는 늘 반대쪽에서 다가와 엇갈린다.
+    // 엇갈릴 때 현수막끼리 덜 가리게 조금 높이 난다.
+    const t2 = airT + Math.PI;
+    airship2.root.position.set(cx + Math.cos(t2) * A, AIR.y + 4 + Math.sin(t2 * 2 + 1) * 1.5, AIR.cz + Math.sin(t2) * B);
+    const tx2 = -Math.sin(t2) * A, tz2 = Math.cos(t2) * B;
+    airship2.root.rotation.set(0, Math.atan2(tx2, tz2), 0);
+    const curv2 = (A * B) / Math.pow(tx2 * tx2 + tz2 * tz2, 1.5) * 40;
+    airship2.update(time, dt, Math.min(1, curv2));
   }
   // ---------- 에어쇼: 90초마다 곡예 비행기 세 대가 색 연기로 루프·배럴 롤·하트·큐피드 화살을 그린다 ----------
   const airshow = makeAirshow();
@@ -1007,6 +1019,7 @@ function init() {
     stars.visible = t.stars;
     ferry.setNight(dark);
     airship.setNight(dark);
+    airship2.setNight(dark);
     airshow.setNight(dark);
     renderer.toneMappingExposure = t.exp;
   }

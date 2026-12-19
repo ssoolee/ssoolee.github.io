@@ -1,5 +1,5 @@
-// 뒷산 위를 오가는 노란색·빨간색 경비행기 두 대와, 두 비행기 뒤에 하나씩 매달려 펄럭이며 따라오는 축하 현수막.
-// +z가 앞. root의 원점은 현수막을 끄는 노란 비행기, 빨간 비행기는 오른쪽 위 앞에서 나란히 난다.
+// 뒷산 위를 오가며 축하 현수막을 끄는 경비행기. 노란 비행기와 파란 비행기가 서로 반대쪽에서 날아와 엇갈린다.
+// +z가 앞. root의 원점은 비행기, 현수막은 그 뒤(-z)에 줄로 매달려 펄럭인다.
 // makeBannerPlanes()가 돌려주는 update(time, dt, turn)를 매 프레임 부른다.
 import * as THREE from "three";
 
@@ -171,45 +171,35 @@ function makeBanner({ text, font, parent, ship, BW = 30, BH = 5.6, at = [0, -2.2
 }
 
 /**
+ * 현수막을 끄는 경비행기 한 대.
  * @param {object} o
- * @param {string} o.text 노란 비행기 현수막 글씨
- * @param {string} [o.text2] 빨간 비행기 현수막 글씨
+ * @param {string} o.text 현수막 글씨
  * @param {string} o.font 캔버스 글꼴 이름들
+ * @param {string} [o.body] 동체 색
+ * @param {string} [o.trim] 띠 색
+ * @param {number} [o.phase] 흔들림이 다른 비행기와 겹치지 않게 미는 값
  */
-export function makeBannerPlanes({ text, text2, font }) {
+export function makeBannerPlanes({ text, font, body = "#f5c518", trim = "#c8302a", phase = 0 }) {
   const root = new THREE.Group();
-  const yellow = makePlane({ body: "#f5c518", trim: "#c8302a" });
-  const red = makePlane({ body: "#d8342b", trim: "#f4f1e8" });
-  const ship = yellow.group; // 현수막을 끄는 비행기
+  const plane = makePlane({ body, trim });
+  const ship = plane.group;
   root.add(ship);
-  const wing = new THREE.Group(); // 빨간 비행기는 오른쪽(-x) 위 앞에서 나란히
-  wing.position.set(-8, 4.5, 7);
-  wing.add(red.group);
-  root.add(wing);
-  const planes = [yellow, red];
-
-  // ---------- 현수막 ----------
-  // 노란 비행기 현수막은 아래로, 빨간 비행기 현수막은 꼬리 높이로 끌어 두 장이 위아래로 겹치지 않는다.
-  const banners = [makeBanner({ text, font, parent: root, ship })];
-  if (text2) banners.push(makeBanner({ text: text2, font, parent: wing, ship: red.group, BW: 36, at: [0, 0.8, -14] }));
+  // 글자 수에 맞춰 현수막 길이를 늘린다(「축 AI경진대회 우수상」 11자 = 30)
+  const BW = Math.max(30, Math.round([...text].length * 2.4));
+  const banner = makeBanner({ text, font, parent: root, ship, BW });
 
   return {
     root,
     setNight(on) {
-      for (const p of planes) {
-        p.glass.emissiveIntensity = on ? 1.2 : 0;
-        for (const l of p.lights) l.emissiveIntensity = on ? 2.5 : 0.3;
-      }
+      plane.glass.emissiveIntensity = on ? 1.2 : 0;
+      for (const l of plane.lights) l.emissiveIntensity = on ? 2.5 : 0.3;
     },
     update(time, dt, turn = 0) {
-      for (const p of planes) p.prop.rotation.z += dt * 38;
-      // 선회할 때 날개를 기울이고, 두 대가 조금씩 다르게 오르내린다
-      ship.rotation.z = -turn * 0.45 + Math.sin(time * 1.1) * 0.04;
-      ship.position.y = Math.sin(time * 0.9) * 0.35;
-      wing.rotation.z = -turn * 0.45 + Math.sin(time * 1.3 + 1) * 0.05;
-      wing.position.y = 4.5 + Math.sin(time * 0.8 + 2) * 0.6;
-      wing.position.z = 7 + Math.sin(time * 0.37) * 1.2;
-      banners.forEach((b, i) => b.update(time, turn, i * 1.7));
+      plane.prop.rotation.z += dt * 38;
+      // 선회할 때 날개를 기울이고 조금씩 오르내린다
+      ship.rotation.z = -turn * 0.45 + Math.sin(time * 1.1 + phase) * 0.04;
+      ship.position.y = Math.sin(time * 0.9 + phase) * 0.35;
+      banner.update(time, turn, phase);
     },
   };
 }
