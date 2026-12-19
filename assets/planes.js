@@ -1,4 +1,4 @@
-// 뒷산 위를 오가는 노란색·빨간색 경비행기 두 대와, 노란 비행기 뒤에 매달려 펄럭이며 따라오는 축하 현수막.
+// 뒷산 위를 오가는 노란색·빨간색 경비행기 두 대와, 두 비행기 뒤에 하나씩 매달려 펄럭이며 따라오는 축하 현수막.
 // +z가 앞. root의 원점은 현수막을 끄는 노란 비행기, 빨간 비행기는 오른쪽 위 앞에서 나란히 난다.
 // makeBannerPlanes()가 돌려주는 update(time, dt, turn)를 매 프레임 부른다.
 import * as THREE from "three";
@@ -94,27 +94,11 @@ export function makePlane({ body, trim }) {
   return { group: g, prop, glass, lights };
 }
 
-/**
- * @param {object} o
- * @param {string} o.text 현수막 글씨
- * @param {string} o.font 캔버스 글꼴 이름들
- */
-export function makeBannerPlanes({ text, font }) {
-  const root = new THREE.Group();
-  const yellow = makePlane({ body: "#f5c518", trim: "#c8302a" });
-  const red = makePlane({ body: "#d8342b", trim: "#f4f1e8" });
-  const ship = yellow.group; // 현수막을 끄는 비행기
-  root.add(ship);
-  const wing = new THREE.Group(); // 빨간 비행기는 오른쪽(-x) 위 앞에서 나란히
-  wing.position.set(-8, 4.5, 7);
-  wing.add(red.group);
-  root.add(wing);
-  const planes = [yellow, red];
-
-  // ---------- 현수막 ----------
-  const BW = 30, BH = 5.6, SEG = 44;
+// 비행기 뒤에 매달려 펄럭이는 현수막 하나. parent 안에서 ship(같은 parent의 비행기) 꼬리에 줄로 잇는다.
+function makeBanner({ text, font, parent, ship, BW = 30, BH = 5.6, at = [0, -2.2, -15] }) {
+  const SEG = Math.round(BW * 1.5);
   const c = document.createElement("canvas");
-  c.width = 1400; c.height = 226;
+  c.width = Math.round(BW * 46.7); c.height = 226;
   const g = c.getContext("2d");
   g.fillStyle = "#fffaf0"; g.fillRect(0, 0, c.width, c.height);
   g.strokeStyle = "#d4a537"; g.lineWidth = 14; g.strokeRect(10, 10, c.width - 20, c.height - 20);
@@ -134,28 +118,29 @@ export function makeBannerPlanes({ text, font }) {
   const base = bannerGeo.attributes.position.array.slice();
   const banner = new THREE.Group();
   banner.rotation.y = Math.PI / 2; // 로컬 +x → -z (뒤쪽)
-  banner.position.set(0, -2.2, -15);
+  banner.position.set(...at);
   const front = new THREE.Mesh(bannerGeo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.FrontSide }));
   const back = new THREE.Mesh(bannerGeo, new THREE.MeshStandardMaterial({ map: texBack, roughness: 0.9, side: THREE.BackSide }));
   front.castShadow = back.castShadow = true;
   banner.add(front, back);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, BH + 0.6, 6), M("#6b5236"));
   banner.add(pole);
-  root.add(banner);
+  parent.add(banner);
   // 비행기 꼬리와 현수막 막대 위·아래를 잇는 줄
   const rope = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: "#555a60" }));
   rope.geometry.setAttribute("position", new THREE.Float32BufferAttribute(new Array(12).fill(0), 3));
-  root.add(rope);
+  parent.add(rope);
   const tail = new THREE.Vector3(0, -0.3, -5.6);
 
-  function flutter(time) {
+  function flutter(time, phase) {
     const pos = bannerGeo.attributes.position;
+    const tm = time + phase;
     for (let i = 0; i < pos.count; i++) {
       const x = base[i * 3], y = base[i * 3 + 1];
       const d = x / BW; // 0 앞 막대 → 1 끝
       const amp = 0.25 + d * 1.6;
-      const wave = Math.sin(x * 0.55 + time * 7) * amp + Math.sin(x * 0.23 - time * 3.1 + y * 0.4) * amp * 0.45;
-      pos.setXYZ(i, x + Math.sin(time * 5 + x) * 0.05 * d, y - d * d * 0.8 + Math.sin(x * 0.4 + time * 4) * 0.12 * d, wave);
+      const wave = Math.sin(x * 0.55 + tm * 7) * amp + Math.sin(x * 0.23 - tm * 3.1 + y * 0.4) * amp * 0.45;
+      pos.setXYZ(i, x + Math.sin(tm * 5 + x) * 0.05 * d, y - d * d * 0.8 + Math.sin(x * 0.4 + tm * 4) * 0.12 * d, wave);
     }
     pos.needsUpdate = true;
     bannerGeo.computeVertexNormals();
@@ -166,12 +151,47 @@ export function makeBannerPlanes({ text, font }) {
     const a = rope.geometry.attributes.position;
     top.set(0, BH / 2 + 0.3, 0); bot.set(0, -BH / 2 - 0.3, 0);
     banner.localToWorld(top); banner.localToWorld(bot);
-    root.worldToLocal(top); root.worldToLocal(bot);
+    parent.worldToLocal(top); parent.worldToLocal(bot);
     t.copy(tail).applyMatrix4(ship.matrix);
     a.setXYZ(0, t.x, t.y, t.z); a.setXYZ(1, top.x, top.y, top.z);
     a.setXYZ(2, t.x, t.y, t.z); a.setXYZ(3, bot.x, bot.y, bot.z);
     a.needsUpdate = true;
   }
+
+  return {
+    update(time, turn, phase = 0) {
+      // 현수막은 도는 반대쪽으로 늦게 따라오며 흔들린다
+      banner.rotation.y = Math.PI / 2 + turn * 0.5 + Math.sin(time * 0.9 + phase) * 0.04;
+      flutter(time, phase);
+      ship.updateMatrix();
+      parent.updateMatrixWorld();
+      updateRope();
+    },
+  };
+}
+
+/**
+ * @param {object} o
+ * @param {string} o.text 노란 비행기 현수막 글씨
+ * @param {string} [o.text2] 빨간 비행기 현수막 글씨
+ * @param {string} o.font 캔버스 글꼴 이름들
+ */
+export function makeBannerPlanes({ text, text2, font }) {
+  const root = new THREE.Group();
+  const yellow = makePlane({ body: "#f5c518", trim: "#c8302a" });
+  const red = makePlane({ body: "#d8342b", trim: "#f4f1e8" });
+  const ship = yellow.group; // 현수막을 끄는 비행기
+  root.add(ship);
+  const wing = new THREE.Group(); // 빨간 비행기는 오른쪽(-x) 위 앞에서 나란히
+  wing.position.set(-8, 4.5, 7);
+  wing.add(red.group);
+  root.add(wing);
+  const planes = [yellow, red];
+
+  // ---------- 현수막 ----------
+  // 노란 비행기 현수막은 아래로, 빨간 비행기 현수막은 꼬리 높이로 끌어 두 장이 위아래로 겹치지 않는다.
+  const banners = [makeBanner({ text, font, parent: root, ship })];
+  if (text2) banners.push(makeBanner({ text: text2, font, parent: wing, ship: red.group, BW: 36, at: [0, 0.8, -14] }));
 
   return {
     root,
@@ -189,12 +209,7 @@ export function makeBannerPlanes({ text, font }) {
       wing.rotation.z = -turn * 0.45 + Math.sin(time * 1.3 + 1) * 0.05;
       wing.position.y = 4.5 + Math.sin(time * 0.8 + 2) * 0.6;
       wing.position.z = 7 + Math.sin(time * 0.37) * 1.2;
-      // 현수막은 도는 반대쪽으로 늦게 따라오며 흔들린다
-      banner.rotation.y = Math.PI / 2 + turn * 0.5 + Math.sin(time * 0.9) * 0.04;
-      flutter(time);
-      ship.updateMatrix();
-      banner.updateMatrixWorld();
-      updateRope();
+      banners.forEach((b, i) => b.update(time, turn, i * 1.7));
     },
   };
 }

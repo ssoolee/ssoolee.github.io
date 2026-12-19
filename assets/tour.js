@@ -802,7 +802,7 @@ function init() {
 
   // 산 너머에서 웅크리고 졸고 있는 아주 큰 고양이
   // ---------- 하늘: 축하 현수막을 끌고 뒷산(큰 고양이 앞 능선) 위를 오가는 노란·빨간 경비행기 ----------
-  const airship = makeBannerPlanes({ text: "축 AI경진대회 우수상", font: FONT });
+  const airship = makeBannerPlanes({ text: "축 AI경진대회 우수상", text2: "축 지식on연구동아리 최우수상!", font: FONT });
   // 산은 멀어서 크게 키우고, 능선·고양이처럼 안개에 묻히지 않게 한다
   airship.root.scale.setScalar(1.25);
   airship.root.traverse((m) => { if (m.material) m.material.fog = false; });
